@@ -1,0 +1,33 @@
+import { describe, expect, test } from 'vitest';
+import {
+  addMonths, monthsBetween, monthRange, fiscalYearOf, fiscalMonths, todayLocal, endOfMonthDate, ymOf,
+} from '../../src/domain/month';
+
+describe('month', () => {
+  test('ymOf', () => expect(ymOf('2026-12-01')).toBe('2026-12'));
+  test('addMonths', () => {
+    expect(addMonths('2026-12', 1)).toBe('2027-01');
+    expect(addMonths('2027-01', -1)).toBe('2026-12');
+  });
+  test('monthsBetween', () => expect(monthsBetween('2027-04', '2027-08')).toBe(4));
+  test('monthRange', () => {
+    expect(monthRange('2027-04', '2027-06')).toEqual(['2027-04', '2027-05', '2027-06']);
+    expect(monthRange('2027-06', '2027-04')).toEqual([]);
+  });
+  test('fiscalYearOf', () => {
+    expect(fiscalYearOf('2027-03')).toBe(2026);
+    expect(fiscalYearOf('2027-04')).toBe(2027);
+  });
+  test('fiscalMonths', () => {
+    expect(fiscalMonths(2026)[0]).toBe('2026-04');
+    expect(fiscalMonths(2026)[11]).toBe('2027-03');
+    expect(fiscalMonths(2026)).toHaveLength(12);
+  });
+  test('endOfMonthDate', () => {
+    expect(endOfMonthDate('2028-02')).toBe('2028-02-29');
+    expect(endOfMonthDate('2027-02')).toBe('2027-02-28');
+  });
+  test('todayLocal はローカル日付', () => {
+    expect(todayLocal(new Date('2026-11-30T15:30:00Z'))).toBe('2026-12-01');
+  });
+});

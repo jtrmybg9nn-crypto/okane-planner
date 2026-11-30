@@ -1,0 +1,61 @@
+export type ISODate = string; // YYYY-MM-DD (local)
+export type YM = string; // YYYY-MM
+
+const p2 = (n: number) => String(n).padStart(2, '0');
+
+function parts(ym: YM): [number, number] {
+  const [y, m] = ym.split('-').map(Number);
+  return [y, m];
+}
+
+function toYM(y: number, m0: number): YM {
+  // m0: 0-based month index, may be out of range
+  const total = y * 12 + m0;
+  const yy = Math.floor(total / 12);
+  return `${yy}-${p2(total - yy * 12 + 1)}`;
+}
+
+export function ymOf(d: ISODate): YM {
+  return d.slice(0, 7);
+}
+
+export function addMonths(ym: YM, n: number): YM {
+  const [y, m] = parts(ym);
+  return toYM(y, m - 1 + n);
+}
+
+/** b − a, in months */
+export function monthsBetween(a: YM, b: YM): number {
+  const [ay, am] = parts(a);
+  const [by, bm] = parts(b);
+  return (by - ay) * 12 + (bm - am);
+}
+
+/** inclusive on both ends; [] when to < from */
+export function monthRange(from: YM, to: YM): YM[] {
+  const n = monthsBetween(from, to);
+  const out: YM[] = [];
+  for (let i = 0; i <= n; i++) out.push(addMonths(from, i));
+  return out;
+}
+
+/** Fiscal year starts in April: 2027-03 belongs to 2026. */
+export function fiscalYearOf(ym: YM): number {
+  const [y, m] = parts(ym);
+  return m >= 4 ? y : y - 1;
+}
+
+export function fiscalMonths(fy: number): YM[] {
+  return monthRange(`${fy}-04`, `${fy + 1}-03`);
+}
+
+/** Device-local date. Never use toISOString() (it shifts to UTC). */
+export function todayLocal(now: Date = new Date()): ISODate {
+  return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+}
+
+export function endOfMonthDate(ym: YM): ISODate {
+  const [y, m] = parts(ym);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${ym}-${p2(last)}`;
+}
