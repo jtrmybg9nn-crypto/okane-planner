@@ -163,6 +163,39 @@ async function saveCategoriesOp(cs: Category[]): Promise<void> {
   });
 }
 
+async function deleteCategoryOp(id: string): Promise<number> {
+  const d = needDb();
+  const cats = data.value.categories;
+  const cat = cats.find((c) => c.id === id);
+  if (!cat) throw new Error('category not found');
+  if (cat.system) throw new Error('system category cannot be deleted');
+  const other = cats.find((c) => c.system === 'other');
+  if (!other) throw new Error('other category is missing');
+  const moved = data.value.txns.filter((t) => t.categoryId === id).map((t) => ({ ...t, categoryId: other.id }));
+  const plans = data.value.monthPlans
+    .filter((p) => id in p.allocations)
+    .map((p) => {
+      const { [id]: _gone, ...allocations } = p.allocations;
+      return { ...p, allocations };
+    });
+  await putMany(
+    d,
+    [
+      ...moved.map((value) => ({ store: 'txns' as const, value })),
+      ...plans.map((value) => ({ store: 'monthPlans' as const, value })),
+    ],
+    [{ store: 'categories', key: id }],
+  );
+  const movedIds = new Set(moved.map((t) => t.id));
+  const planByMonth = new Map(plans.map((p) => [p.month, p]));
+  patch({
+    categories: cats.filter((c) => c.id !== id),
+    txns: data.value.txns.map((t) => (movedIds.has(t.id) ? { ...t, categoryId: other.id } : t)),
+    monthPlans: data.value.monthPlans.map((p) => planByMonth.get(p.month) ?? p),
+  });
+  return moved.length;
+}
+
 async function doReconcileOp(actual: { cash: number; bank: number; paypay: number }): Promise<string> {
   const s = needSettings();
   const unknown = data.value.categories.find((c) => c.system === 'unknown');
@@ -195,6 +228,7 @@ export const saveReview = serial(saveReviewOp);
 export const saveGoal = serial(saveGoalOp);
 export const saveSettings = serial(saveSettingsOp);
 export const saveCategories = serial(saveCategoriesOp);
+export const deleteCategory = serial(deleteCategoryOp);
 export const doReconcile = serial(doReconcileOp);
 export const markBackedUp = serial(markBackedUpOp);
 export const restore = serial(restoreOp);

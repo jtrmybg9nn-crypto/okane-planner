@@ -245,3 +245,12 @@ button { cursor: pointer; }
 .forecast-table tr.current { background: var(--info-bg); font-weight: 700; }
 .forecast-table tr.current th, .forecast-table tr.current td { font-weight: 700; }
 .forecast-table .badge { margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: var(--line); color: var(--text); font-size: 11px; font-weight: 400; }
+
+/* settings */
+.set-section { margin-bottom: 24px; }
+.set-status { color: var(--accent); font-size: 14px; margin: 0 0 8px; }
+.set-section .btn.wide { margin-bottom: 8px; }
+.set-cat { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cat-name { min-width: 0; overflow-wrap: anywhere; }
+.set-cat-actions { display: flex; gap: 6px; flex: none; }
+.set-cat-actions .btn { min-width: 52px; padding: 0 10px; }

@@ -94,4 +94,16 @@ describe('db', () => {
     await expect(putMany(db, [{ store: 'txns', value: txn('b') }, { store: 'txns', value: bad }])).rejects.toBeTruthy();
     expect((await loadAll(db)).txns).toEqual([txn('a')]);
   });
+  test('putMany は put と delete を同じトランザクションで行い、失敗したら両方戻す', async () => {
+    const db = await open();
+    await putItem(db, 'txns', txn('a'));
+    await putItem(db, 'txns', txn('old'));
+    await putMany(db, [{ store: 'txns', value: txn('b') }], [{ store: 'txns', key: 'old' }]);
+    expect((await loadAll(db)).txns.map((t) => t.id).sort()).toEqual(['a', 'b']);
+    const bad = { id: () => 1 };
+    await expect(
+      putMany(db, [{ store: 'txns', value: txn('c') }, { store: 'txns', value: bad }], [{ store: 'txns', key: 'a' }]),
+    ).rejects.toBeTruthy();
+    expect((await loadAll(db)).txns.map((t) => t.id).sort()).toEqual(['a', 'b']);
+  });
 });

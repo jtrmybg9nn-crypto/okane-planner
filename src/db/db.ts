@@ -73,9 +73,13 @@ export async function replaceAll(db: AppDb, data: AppData): Promise<void> {
   }
 }
 
-/** Write several items in ONE readwrite transaction; any failure aborts all of them. */
-export async function putMany(db: AppDb, entries: { store: StoreName; value: unknown }[]): Promise<void> {
-  const stores = [...new Set(entries.map((e) => e.store))];
+/** Write (and delete) several items in ONE readwrite transaction; any failure aborts all of them. */
+export async function putMany(
+  db: AppDb,
+  entries: { store: StoreName; value: unknown }[],
+  deletes: { store: StoreName; key: string }[] = [],
+): Promise<void> {
+  const stores = [...new Set([...entries.map((e) => e.store), ...deletes.map((d) => d.store)])];
   if (stores.length === 0) return;
   const tx = db.transaction(stores, 'readwrite');
   const writes: Promise<unknown>[] = [];
@@ -84,6 +88,7 @@ export async function putMany(db: AppDb, entries: { store: StoreName; value: unk
       const os = tx.objectStore(e.store);
       writes.push(isSingle(e.store) ? os.put(e.value, 'main') : os.put(e.value));
     }
+    for (const d of deletes) writes.push(tx.objectStore(d.store).delete(d.key));
     await Promise.all(writes);
     await tx.done;
   } catch (e) {

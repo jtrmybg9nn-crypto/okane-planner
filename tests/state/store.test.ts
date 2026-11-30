@@ -5,7 +5,7 @@ import { exportBackup, BackupError } from '../../src/db/backup';
 import {
   data, ctx, today, initStore, completeOnboarding, addTxn, updateTxn, deleteTxn, receiveAllowance,
   savePlannedExpense, deletePlannedExpense, saveMonthPlan, setMonthPlans, saveReview, saveGoal,
-  saveSettings, saveCategories, doReconcile, markBackedUp, restore,
+  saveSettings, saveCategories, doReconcile, markBackedUp, restore, deleteCategory,
 } from '../../src/state/store';
 import type { Review } from '../../src/domain/types';
 
@@ -240,5 +240,41 @@ describe('restore', () => {
     await expect(restore('not json')).rejects.toBeInstanceOf(BackupError);
     expect(data.value).toBe(before);
     expect((await loadAll(db)).settings).toEqual(before.settings);
+  });
+});
+
+describe('deleteCategory', () => {
+  const other = () => data.value.categories.find((c) => c.system === 'other')!.id;
+  const spend = (categoryId: string, amount: number) =>
+    addTxn({ date: '2026-12-05', kind: 'expense', amount, categoryId, method: 'cash', source: 'manual' });
+
+  test('moves txns to その他, drops allocations, removes the category, persists', async () => {
+    await completeOnboarding(ONB);
+    const food = foodId();
+    const daily = data.value.categories.find((c) => c.name === '日用品')!.id;
+    await spend(food, 100);
+    await spend(food, 200);
+    await spend(daily, 300);
+    await saveMonthPlan({ month: '2026-12', total: 40000, allocations: { [food]: 5000, [daily]: 3000 } });
+    await saveMonthPlan({ month: '2027-01', allocations: { [daily]: 1000 } });
+    expect(await deleteCategory(food)).toBe(2);
+    expect(data.value.categories.some((c) => c.id === food)).toBe(false);
+    expect(data.value.txns.filter((t) => t.categoryId === other()).map((t) => t.amount).sort()).toEqual([100, 200]);
+    expect(data.value.txns.find((t) => t.amount === 300)!.categoryId).toBe(daily);
+    expect(data.value.monthPlans.find((p) => p.month === '2026-12')).toEqual({
+      month: '2026-12', total: 40000, allocations: { [daily]: 3000 },
+    });
+    expect(data.value.monthPlans.find((p) => p.month === '2027-01')!.allocations).toEqual({ [daily]: 1000 });
+    const saved = await loadAll(db);
+    expect(saved.categories.some((c) => c.id === food)).toBe(false);
+    expect(saved.txns.filter((t) => t.categoryId === other())).toHaveLength(2);
+    expect(saved.monthPlans.find((p) => p.month === '2026-12')!.allocations).toEqual({ [daily]: 3000 });
+  });
+  test('throws for 使途不明, その他 and unknown ids', async () => {
+    await completeOnboarding(ONB);
+    await expect(deleteCategory(unknownId())).rejects.toThrow();
+    await expect(deleteCategory(other())).rejects.toThrow();
+    await expect(deleteCategory('nope')).rejects.toThrow();
+    expect(data.value.categories).toHaveLength(9);
   });
 });
