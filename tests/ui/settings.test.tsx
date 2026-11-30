@@ -251,6 +251,23 @@ describe('復元', () => {
     expect((await loadAll(db)).settings!.startBalance).toBe(123456);
   });
 
+  test('復元すると基本の設定の入力欄も復元後の値になり、保存しても古い値で上書きしない', async () => {
+    const snapshot = JSON.parse(exportBackup(data.value, new Date()));
+    snapshot.data.settings.startBalance = 123456;
+    snapshot.data.settings.income.amount = 90000;
+    render(<App />);
+    choose(JSON.stringify(snapshot));
+    await screen.findByText('今のデータはすべてバックアップの内容に置きかわります');
+    fireEvent.click(screen.getByRole('button', { name: '置きかえる' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('復元しました'));
+    expect((screen.getByLabelText('出発時の残高') as HTMLInputElement).value).toBe('123456');
+    expect((screen.getByLabelText('仕送りの金額') as HTMLInputElement).value).toBe('90000');
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(screen.getAllByRole('status').map((e) => e.textContent)).toContain('保存しました'));
+    expect(data.value.settings).toMatchObject({ startBalance: 123456, income: { amount: 90000 } });
+    expect((await loadAll(db)).settings).toMatchObject({ startBalance: 123456, income: { amount: 90000 } });
+  });
+
   test('やめるとファイルを捨てて何も変えない', async () => {
     const before = data.value;
     render(<App />);

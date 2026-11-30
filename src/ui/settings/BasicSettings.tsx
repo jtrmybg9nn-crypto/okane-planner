@@ -17,6 +17,23 @@ export function BasicSettings() {
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
 
+  // Follow the stored settings when they change underneath the form (a restore). Our own save
+  // records its result in `known` first, so it does not reset the form or its 保存しました message.
+  const { lastBackupAt: _ignored, ...editable } = settings;
+  const stored = JSON.stringify(editable);
+  const known = useRef(stored);
+  if (known.current !== stored) {
+    known.current = stored;
+    setBalance(String(settings.startBalance));
+    setStartDate(settings.startDate);
+    setAmount(String(settings.income.amount));
+    setInterval(String(settings.income.intervalMonths));
+    setNextDate(settings.income.nextDate);
+    setTarget(String(settings.monthlyTarget));
+    setStatus(null);
+    setError(null);
+  }
+
   const b = parseAmount(balance);
   const a = parseAmount(amount);
   const i = parseAmount(interval);
@@ -38,12 +55,16 @@ export function BasicSettings() {
     busy.current = true;
     setError(null);
     try {
-      await saveSettings({
+      const next = {
         ...settings, startBalance: b, startDate, monthlyTarget: t,
         income: { amount: a, intervalMonths: i, nextDate },
-      });
+      };
+      const { lastBackupAt: _l, ...nextEditable } = next;
+      known.current = JSON.stringify(nextEditable);
+      await saveSettings(next);
       setStatus('保存しました');
     } catch {
+      known.current = stored;
       setError(SAVE_ERROR);
     } finally {
       busy.current = false;
