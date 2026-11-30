@@ -7,11 +7,14 @@ import { forecast, forecastMonths } from '../../src/domain/forecast';
 import { evaluateGoal } from '../../src/domain/goal';
 import { formatYen } from '../../src/domain/money';
 import { App } from '../../src/ui/App';
+import { planView, tab } from '../../src/ui/nav';
 
 let n = 0;
 let db: Awaited<ReturnType<typeof openAppDb>>;
 
 beforeEach(async () => {
+  tab.value = 'ホーム';
+  planView.value = '配分';
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T12:00:00+09:00'));
   db = await openAppDb(`plan-goal-test-${n++}`);

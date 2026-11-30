@@ -65,3 +65,12 @@ export function addMonthsToDate(d: ISODate, n: number): ISODate {
   const day = Math.min(Number(d.slice(8, 10)), Number(endOfMonthDate(target).slice(8, 10)));
   return `${target}-${p2(day)}`;
 }
+
+/** Whole calendar days from a to b (b − a). UTC math on Y/M/D so DST never matters. */
+export function daysBetween(a: ISODate, b: ISODate): number {
+  const ms = (d: ISODate) => {
+    const [y, m, day] = d.split('-').map(Number);
+    return Date.UTC(y, m - 1, day);
+  };
+  return Math.round((ms(b) - ms(a)) / 86_400_000);
+}

@@ -5,11 +5,14 @@ import { openAppDb } from '../../src/db/db';
 import { completeOnboarding, data, initStore, savePlannedExpense, today } from '../../src/state/store';
 import { currentBalance } from '../../src/domain/balance';
 import { App } from '../../src/ui/App';
+import { planView, tab } from '../../src/ui/nav';
 
 let n = 0;
 let db: Awaited<ReturnType<typeof openAppDb>>;
 
 beforeEach(async () => {
+  tab.value = 'ホーム';
+  planView.value = '配分';
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T12:00:00+09:00'));
   db = await openAppDb(`plan-exp-test-${n++}`);

@@ -1,12 +1,10 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { data, saveGoal, today } from '../../state/store';
-import { forecast, forecastMonths } from '../../domain/forecast';
-import { evaluateGoal } from '../../domain/goal';
 import { formatYen } from '../../domain/money';
 import { ymOf } from '../../domain/month';
 import { SAVE_ERROR, parseAmount } from '../month/fields';
 import { formatYM } from './format';
-import { goalMessage } from './goalMessage';
+import { goalStatusMessage } from './goalMessage';
 
 export function GoalEditor() {
   const d = data.value;
@@ -21,15 +19,7 @@ export function GoalEditor() {
   const parsed = parseAmount(target);
   const valid = /^\d{4}-\d{2}$/.test(month) && parsed !== null;
 
-  const message = useMemo(() => {
-    if (!goal || !d.settings) return null;
-    const rows = forecast({
-      data: d as typeof d & { settings: NonNullable<typeof d.settings> },
-      today: today.value,
-      months: forecastMonths(settings.forecastYears, goal, today.value),
-    });
-    return goalMessage(evaluateGoal(goal, rows, today.value));
-  }, [d, goal, today.value]);
+  const message = useMemo(() => goalStatusMessage(d, today.value), [d, today.value]);
 
   const save = async () => {
     if (!valid || busy.current) return;

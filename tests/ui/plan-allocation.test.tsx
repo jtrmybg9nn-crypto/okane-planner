@@ -6,12 +6,15 @@ import {
   completeOnboarding, data, initStore, saveMonthPlan, savePlannedExpense, saveReview, today,
 } from '../../src/state/store';
 import { App } from '../../src/ui/App';
+import { planView, tab } from '../../src/ui/nav';
 
 let n = 0;
 let db: Awaited<ReturnType<typeof openAppDb>>;
 const cat = (name: string) => data.value.categories.find((c) => c.name === name)!;
 
 beforeEach(async () => {
+  tab.value = 'ホーム';
+  planView.value = '配分';
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T12:00:00+09:00'));
   db = await openAppDb(`plan-alloc-test-${n++}`);
@@ -53,7 +56,7 @@ describe('plan screen', () => {
     for (const v of ['配分', '予定出費', '目標', '振り返り']) expect(names).toContain(v);
     expect(screen.getByRole('button', { name: '配分' }).className).toContain('active');
     fireEvent.click(screen.getByRole('button', { name: '振り返り' }));
-    expect(screen.getByText('準備中')).toBeTruthy();
+    expect(screen.getByText('振り返りを待っている期はありません')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });
 });

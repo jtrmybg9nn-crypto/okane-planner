@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { addTxn, ctx, data, deleteTxn, today } from '../../state/store';
+import { addTxn, ctx, data, deleteTxn, receiveAllowance, today } from '../../state/store';
 import { formatYen } from '../../domain/money';
 import { planTotal, remainingThisMonth } from '../../domain/plan';
 import { ymOf } from '../../domain/month';
+import { Banner } from '../Banner';
+import { goTo } from '../nav';
+import { periodLabel } from '../plan/format';
+import { dismiss, dismissed, homeBanners, type HomeBanner } from './banners';
 import { applyKey, Keypad, type KeyName } from './Keypad';
+
+const bannerKey = (b: HomeBanner): string =>
+  b.kind === 'review' ? `review:${b.period.start}`
+    : b.kind === 'allowance' ? `allowance:${data.value.settings?.income.nextDate}` : 'backup';
 
 interface ToastState { id: string; text: string }
 
@@ -75,8 +83,45 @@ export function HomeScreen() {
     }
   };
 
+  const receive = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setError(null);
+    try {
+      await receiveAllowance();
+    } catch {
+      setError('受け取りを記録できませんでした');
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const banners = homeBanners(data.value, today.value).filter((b) => !dismissed.value.has(bannerKey(b)));
+
   return (
     <section class="screen home">
+      {banners.map((b) => {
+        const close = () => dismiss(bannerKey(b));
+        if (b.kind === 'review') {
+          return (
+            <Banner key={bannerKey(b)} tone="info" onClose={close} action={{ label: '振り返る', onClick: () => goTo('計画', '振り返り') }}>
+              {periodLabel(b.period)}の振り返りができます（先に残高を合わせておくと正確になります）
+            </Banner>
+          );
+        }
+        if (b.kind === 'allowance') {
+          return (
+            <Banner key={bannerKey(b)} tone="info" onClose={close} action={{ label: '受け取った', onClick: receive }}>
+              仕送り {formatYen(b.amount)} を受け取りましたか？
+            </Banner>
+          );
+        }
+        return (
+          <Banner key={bannerKey(b)} tone="info" onClose={close} action={{ label: 'バックアップ', onClick: () => goTo('設定') }}>
+            前回のバックアップから30日以上たっています
+          </Banner>
+        );
+      })}
       <div class="summary">
         <div class="summary-label">今月あと使える額</div>
         <div class={remaining < 0 ? 'summary-value negative' : 'summary-value'} data-testid="remaining">

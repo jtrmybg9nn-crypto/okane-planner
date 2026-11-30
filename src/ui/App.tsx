@@ -1,10 +1,10 @@
-import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { data } from '../state/store';
 import { TabBar, type TabName } from './TabBar';
 import { HomeScreen } from './home/HomeScreen';
 import { MonthScreen } from './month/MonthScreen';
 import { PlanScreen } from './plan/PlanScreen';
+import { tab } from './nav';
 import { Onboarding } from './onboarding/Onboarding';
 
 function Placeholder({ name }: { name: string }) {
@@ -26,12 +26,11 @@ const SCREENS: Record<TabName, () => ComponentChildren> = {
 };
 
 export function App() {
-  const [tab, setTab] = useState<TabName>('ホーム');
   if (!data.value.settings) return <Onboarding />;
   return (
     <div class="app">
-      <main class="app-main">{SCREENS[tab]()}</main>
-      <TabBar active={tab} onSelect={setTab} />
+      <main class="app-main">{SCREENS[tab.value]()}</main>
+      <TabBar active={tab.value} onSelect={(t) => { tab.value = t; }} />
     </div>
   );
 }

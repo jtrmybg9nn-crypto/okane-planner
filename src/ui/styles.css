@@ -203,3 +203,24 @@ button { cursor: pointer; }
 .goal-summary { margin-bottom: 16px; }
 .goal-line { margin: 0 0 4px; font-weight: 700; }
 .goal-message { margin: 0; }
+
+/* review */
+.review-view { display: flex; flex-direction: column; gap: 8px; }
+.review-line { margin: 0 0 6px; overflow-wrap: anywhere; }
+.review-diff { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+.review-sub { font-size: 16px; margin: 12px 0 6px; padding: 0; }
+.review-cats { list-style: none; margin: 8px 0; padding: 0; }
+.review-cat { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.review-cat-name { min-width: 0; overflow-wrap: anywhere; }
+.review-cat-value { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.review-choice { border: 0; margin: 0 0 12px; padding: 0; }
+.radio { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.radio input { width: 22px; height: 22px; }
+.review-done { margin-bottom: 8px; }
+.review-row {
+  width: 100%; min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; text-align: left;
+  border: 0; border-bottom: 1px solid var(--line); background: none; padding: 8px 0;
+}
+.review-row-period { font-weight: 700; flex: 1 1 100%; }
+.review-row-choice { color: var(--muted); font-size: 14px; flex: 1; }
+.review-row-diff { font-weight: 700; flex: none; }
