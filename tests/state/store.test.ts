@@ -77,13 +77,40 @@ describe('txns', () => {
 describe('receiveAllowance', () => {
   test('records income and advances nextDate', async () => {
     await completeOnboarding(ONB);
+    today.value = '2026-12-25';
     await receiveAllowance();
     expect(data.value.txns).toHaveLength(1);
-    expect(data.value.txns[0]).toMatchObject({ date: '2026-12-10', kind: 'income', amount: 80000, method: 'cash', source: 'allowance' });
+    expect(data.value.txns[0]).toMatchObject({ date: '2026-12-25', kind: 'income', amount: 80000, method: 'cash', source: 'allowance' });
     expect(data.value.settings!.income.nextDate).toBe('2027-02-25');
     const d = await loadAll(db);
     expect(d.txns).toHaveLength(1);
     expect(d.settings!.income.nextDate).toBe('2027-02-25');
+  });
+  test('concurrent double call records once', async () => {
+    await completeOnboarding(ONB);
+    today.value = '2026-12-25';
+    await Promise.all([receiveAllowance(), receiveAllowance()]);
+    for (const d of [data.value, await loadAll(db)]) {
+      expect(d.txns.filter((t) => t.source === 'allowance')).toHaveLength(1);
+      expect(d.settings!.income.nextDate).toBe('2027-02-25');
+    }
+  });
+  test('before nextDate is a no-op', async () => {
+    await completeOnboarding(ONB); // nextDate 2026-12-25, today 2026-12-10
+    await receiveAllowance();
+    expect(data.value.txns).toHaveLength(0);
+    expect(data.value.settings!.income.nextDate).toBe('2026-12-25');
+    expect((await loadAll(db)).txns).toHaveLength(0);
+  });
+  test('failed op does not break the chain; concurrent different ops both survive', async () => {
+    await completeOnboarding(ONB);
+    const now = new Date('2026-12-10T01:02:03Z');
+    await expect(deleteTxn(undefined as unknown as string)).rejects.toBeTruthy();
+    await Promise.all([saveSettings({ ...data.value.settings!, monthlyTarget: 11111 }), markBackedUp(now)]);
+    for (const s of [data.value.settings!, (await loadAll(db)).settings!]) {
+      expect(s.monthlyTarget).toBe(11111);
+      expect(s.lastBackupAt).toBe(now.toISOString());
+    }
   });
 });
 

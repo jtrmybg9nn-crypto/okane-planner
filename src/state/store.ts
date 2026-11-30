@@ -1,5 +1,5 @@
 import { computed, signal } from '@preact/signals';
-import { deleteItem, loadAll, putItem, type AppDb, type StoreName } from '../db/db';
+import { deleteItem, loadAll, putItem, putMany, type AppDb, type StoreName } from '../db/db';
 import { restoreFromText } from '../db/backup';
 import { currentBalance } from '../domain/balance';
 import { defaultCategories, defaultSettings, newId } from '../domain/defaults';
@@ -41,12 +41,23 @@ const put = (store: StoreName, v: unknown) => putItem(needDb(), store, v);
 const upsert = <T>(list: T[], item: T, same: (a: T) => boolean): T[] =>
   list.some(same) ? list.map((x) => (same(x) ? item : x)) : [...list, item];
 
+// Every exported op runs through one promise chain so ops never interleave and always
+// read fresh state. A failed op does not break the chain.
+let chain: Promise<unknown> = Promise.resolve();
+function serial<A extends unknown[], R>(fn: (...a: A) => Promise<R>): (...a: A) => Promise<R> {
+  return (...a) => {
+    const p = chain.then(() => fn(...a));
+    chain = p.catch(() => undefined);
+    return p;
+  };
+}
+
 export async function initStore(d: AppDb): Promise<void> {
   db = d;
   data.value = await loadAll(d);
 }
 
-export async function completeOnboarding(i: {
+async function completeOnboardingOp(i: {
   startBalance: number; nextDate: ISODate; amount: number; intervalMonths: number;
 }): Promise<void> {
   needDb();
@@ -61,34 +72,37 @@ export async function completeOnboarding(i: {
   patch({ settings, categories });
 }
 
-export async function addTxn(t: Omit<Txn, 'id'>): Promise<Txn> {
+async function addTxnOp(t: Omit<Txn, 'id'>): Promise<Txn> {
   const txn: Txn = { ...t, id: newId() };
   await put('txns', txn);
   patch({ txns: [...data.value.txns, txn] });
   return txn;
 }
 
-export async function updateTxn(t: Txn): Promise<void> {
+async function updateTxnOp(t: Txn): Promise<void> {
   await put('txns', t);
   patch({ txns: upsert(data.value.txns, t, (x) => x.id === t.id) });
 }
 
-export async function deleteTxn(id: string): Promise<void> {
+async function deleteTxnOp(id: string): Promise<void> {
   await deleteItem(needDb(), 'txns', id);
   patch({ txns: data.value.txns.filter((t) => t.id !== id) });
 }
 
-export async function receiveAllowance(): Promise<void> {
+async function receiveAllowanceOp(): Promise<void> {
   const s = needSettings();
-  await addTxn({ date: today.value, kind: 'income', amount: s.income.amount, method: 'cash', source: 'allowance' });
+  if (today.value < s.income.nextDate) return; // already received this cycle
+  const txn: Txn = {
+    id: newId(), date: today.value, kind: 'income', amount: s.income.amount, method: 'cash', source: 'allowance',
+  };
   const next: Settings = {
     ...s, income: { ...s.income, nextDate: addMonthsToDate(s.income.nextDate, s.income.intervalMonths) },
   };
-  await put('settings', next);
-  patch({ settings: next });
+  await putMany(needDb(), [{ store: 'txns', value: txn }, { store: 'settings', value: next }]);
+  patch({ txns: [...data.value.txns, txn], settings: next });
 }
 
-export async function savePlannedExpense(
+async function savePlannedExpenseOp(
   pe: { id?: string; name: string; amount: number; schedule: Schedule },
 ): Promise<void> {
   needDb();
@@ -103,17 +117,17 @@ export async function savePlannedExpense(
   patch({ plannedExpenses: upsert(data.value.plannedExpenses, saved, (x) => x.id === saved.id) });
 }
 
-export async function deletePlannedExpense(id: string): Promise<void> {
+async function deletePlannedExpenseOp(id: string): Promise<void> {
   await deleteItem(needDb(), 'plannedExpenses', id);
   patch({ plannedExpenses: data.value.plannedExpenses.filter((p) => p.id !== id) });
 }
 
-export async function saveMonthPlan(p: MonthPlan): Promise<void> {
+async function saveMonthPlanOp(p: MonthPlan): Promise<void> {
   await put('monthPlans', p);
   patch({ monthPlans: upsert(data.value.monthPlans, p, (x) => x.month === p.month) });
 }
 
-export async function setMonthPlans(plans: MonthPlan[]): Promise<void> {
+async function setMonthPlansOp(plans: MonthPlan[]): Promise<void> {
   const d = needDb();
   const keep = new Set(plans.map((p) => p.month));
   for (const p of data.value.monthPlans) if (!keep.has(p.month)) await deleteItem(d, 'monthPlans', p.month);
@@ -121,7 +135,7 @@ export async function setMonthPlans(plans: MonthPlan[]): Promise<void> {
   patch({ monthPlans: [...plans] });
 }
 
-export async function saveReview(r: Review, adjustments: Omit<Adjustment, 'id'>[]): Promise<void> {
+async function saveReviewOp(r: Review, adjustments: Omit<Adjustment, 'id'>[]): Promise<void> {
   const adj: Adjustment[] = adjustments.map((a) => ({ ...a, id: newId() }));
   await put('reviews', r);
   for (const a of adj) await put('adjustments', a);
@@ -131,39 +145,56 @@ export async function saveReview(r: Review, adjustments: Omit<Adjustment, 'id'>[
   });
 }
 
-export async function saveGoal(g: Goal | null): Promise<void> {
+async function saveGoalOp(g: Goal | null): Promise<void> {
   if (g) await put('goal', g);
   else await deleteItem(needDb(), 'goal', 'main');
   patch({ goal: g });
 }
 
-export async function saveSettings(s: Settings): Promise<void> {
+async function saveSettingsOp(s: Settings): Promise<void> {
   await put('settings', s);
   patch({ settings: s });
 }
 
-export async function saveCategories(cs: Category[]): Promise<void> {
+async function saveCategoriesOp(cs: Category[]): Promise<void> {
   for (const c of cs) await put('categories', c);
   patch({
     categories: cs.reduce((list, c) => upsert(list, c, (x) => x.id === c.id), data.value.categories),
   });
 }
 
-export async function doReconcile(actual: { cash: number; bank: number; paypay: number }): Promise<string> {
+async function doReconcileOp(actual: { cash: number; bank: number; paypay: number }): Promise<string> {
   const s = needSettings();
   const unknown = data.value.categories.find((c) => c.system === 'unknown');
   if (!unknown) throw new Error('unknown category is missing');
   const r = reconcile({
     recorded: currentBalance(s, data.value.txns), actual, unknownCategoryId: unknown.id, today: today.value,
   });
-  if (r.txn) await addTxn(r.txn);
+  if (r.txn) await addTxnOp(r.txn);
   return r.message;
 }
 
-export async function markBackedUp(now: Date): Promise<void> {
-  await saveSettings({ ...needSettings(), lastBackupAt: now.toISOString() });
+async function markBackedUpOp(now: Date): Promise<void> {
+  await saveSettingsOp({ ...needSettings(), lastBackupAt: now.toISOString() });
 }
 
-export async function restore(text: string): Promise<void> {
+async function restoreOp(text: string): Promise<void> {
   data.value = await restoreFromText(needDb(), text);
 }
+
+export const completeOnboarding = serial(completeOnboardingOp);
+export const addTxn = serial(addTxnOp);
+export const updateTxn = serial(updateTxnOp);
+export const deleteTxn = serial(deleteTxnOp);
+export const receiveAllowance = serial(receiveAllowanceOp);
+export const savePlannedExpense = serial(savePlannedExpenseOp);
+export const deletePlannedExpense = serial(deletePlannedExpenseOp);
+export const saveMonthPlan = serial(saveMonthPlanOp);
+export const setMonthPlans = serial(setMonthPlansOp);
+export const saveReview = serial(saveReviewOp);
+export const saveGoal = serial(saveGoalOp);
+export const saveSettings = serial(saveSettingsOp);
+export const saveCategories = serial(saveCategoriesOp);
+export const doReconcile = serial(doReconcileOp);
+export const markBackedUp = serial(markBackedUpOp);
+export const restore = serial(restoreOp);

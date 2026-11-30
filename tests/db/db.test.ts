@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, test } from 'vitest';
-import { openAppDb, loadAll, putItem, deleteItem, replaceAll } from '../../src/db/db';
+import { openAppDb, loadAll, putItem, deleteItem, replaceAll, putMany } from '../../src/db/db';
 import type { AppData, Review, Settings, Goal, Txn } from '../../src/domain/types';
 
 const settings: Settings = {
@@ -83,5 +83,15 @@ describe('db', () => {
     const bad = { settings: null, goal: null, categories: [], txns: [{ date: 'no id' }], plannedExpenses: [], monthPlans: [], adjustments: [], reviews: [] } as unknown as AppData;
     await expect(replaceAll(db, bad)).rejects.toThrow();
     expect((await loadAll(db)).txns.map((t) => t.id)).toEqual(['keep']);
+  });
+  test('putMany は複数ストアを1回で書く。失敗したら何も書かない', async () => {
+    const db = await open();
+    await putMany(db, [{ store: 'settings', value: settings }, { store: 'txns', value: txn('a') }]);
+    const d = await loadAll(db);
+    expect(d.settings).toEqual(settings);
+    expect(d.txns).toEqual([txn('a')]);
+    const bad = { id: () => 1 }; // not structured-cloneable -> put throws
+    await expect(putMany(db, [{ store: 'txns', value: txn('b') }, { store: 'txns', value: bad }])).rejects.toBeTruthy();
+    expect((await loadAll(db)).txns).toEqual([txn('a')]);
   });
 });

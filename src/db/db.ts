@@ -72,3 +72,24 @@ export async function replaceAll(db: AppDb, data: AppData): Promise<void> {
     throw e;
   }
 }
+
+/** Write several items in ONE readwrite transaction; any failure aborts all of them. */
+export async function putMany(db: AppDb, entries: { store: StoreName; value: unknown }[]): Promise<void> {
+  const stores = [...new Set(entries.map((e) => e.store))];
+  if (stores.length === 0) return;
+  const tx = db.transaction(stores, 'readwrite');
+  const writes: Promise<unknown>[] = [];
+  try {
+    for (const e of entries) {
+      const os = tx.objectStore(e.store);
+      writes.push(isSingle(e.store) ? os.put(e.value, 'main') : os.put(e.value));
+    }
+    await Promise.all(writes);
+    await tx.done;
+  } catch (e) {
+    for (const w of writes) w.catch(() => undefined); // aborted requests reject too
+    try { tx.abort(); } catch { /* already finished */ }
+    await tx.done.catch(() => undefined);
+    throw e;
+  }
+}
