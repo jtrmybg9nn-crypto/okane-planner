@@ -5,7 +5,7 @@ import { adjustmentFor, allocationsFor, copyMonthForward } from '../../domain/pl
 import { freeAmount } from '../../domain/sinkingFund';
 import { Sheet } from '../Sheet';
 import { SAVE_ERROR, parseAmount } from '../month/fields';
-import { adjustmentLine } from './format';
+import { adjustmentLine, formatYM } from './format';
 import type { MonthPlan, YM } from '../../domain/types';
 
 export function MonthEditor({ month, onClose }: { month: YM; onClose: () => void }) {
@@ -54,9 +54,8 @@ export function MonthEditor({ month, onClose }: { month: YM; onClose: () => void
     return setMonthPlans(copyMonthForward(plans, month));
   });
 
-  const [y, m] = month.split('-');
   return (
-    <Sheet open title={`${y}年${Number(m)}月の計画`} onClose={onClose}>
+    <Sheet open title={`${formatYM(month)}の計画`} onClose={onClose}>
       <label class="field">
         <span>月の計画合計</span>
         <input type="text" inputMode="numeric" value={total} placeholder={String(free)} onInput={(e) => setTotal(e.currentTarget.value)} />

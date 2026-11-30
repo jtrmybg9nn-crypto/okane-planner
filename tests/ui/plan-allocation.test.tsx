@@ -52,7 +52,7 @@ describe('plan screen', () => {
     const names = screen.getAllByRole('button').map((b) => b.textContent);
     for (const v of ['配分', '予定出費', '目標', '振り返り']) expect(names).toContain(v);
     expect(screen.getByRole('button', { name: '配分' }).className).toContain('active');
-    fireEvent.click(screen.getByRole('button', { name: '目標' }));
+    fireEvent.click(screen.getByRole('button', { name: '振り返り' }));
     expect(screen.getByText('準備中')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });

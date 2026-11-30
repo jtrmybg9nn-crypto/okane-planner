@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { AllocationTable } from './AllocationTable';
+import { GoalEditor } from './GoalEditor';
+import { PlannedExpenses } from './PlannedExpenses';
 
 type View = '配分' | '予定出費' | '目標' | '振り返り';
 const VIEWS: View[] = ['配分', '予定出費', '目標', '振り返り'];
@@ -17,8 +19,8 @@ function Soon({ name }: { name: string }) {
 // View -> content mapping. Later tasks replace the placeholders here.
 const VIEW_CONTENT: Record<View, () => ComponentChildren> = {
   配分: () => <AllocationTable />,
-  予定出費: () => <Soon name="予定出費" />,
-  目標: () => <Soon name="目標" />,
+  予定出費: () => <PlannedExpenses />,
+  目標: () => <GoalEditor />,
   振り返り: () => <Soon name="振り返り" />,
 };
 

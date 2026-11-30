@@ -187,3 +187,19 @@ button { cursor: pointer; }
 .month-btn { min-height: 44px; min-width: 56px; border: 0; background: none; font-weight: 700; }
 .editor-line { margin: 0 0 12px; font-size: 14px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* planned expenses and goal */
+.pe-summary { margin-bottom: 12px; }
+.pe-line { margin: 0 0 4px; font-weight: 700; }
+.pe-status { margin: 0 0 12px; color: var(--accent); }
+.pe-list { list-style: none; margin: 0; padding: 0; }
+.pe-row { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; background: var(--surface); }
+.pe-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.pe-name { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.pe-amount { flex: none; font-weight: 700; }
+.pe-meta { margin: 0 0 2px; font-size: 14px; color: var(--muted); }
+.pe-row .row { margin: 8px 0 0; }
+.pe-row .row .btn { flex: 1; }
+.goal-summary { margin-bottom: 16px; }
+.goal-line { margin: 0 0 4px; font-weight: 700; }
+.goal-message { margin: 0; }
