@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  addMonths, monthsBetween, monthRange, fiscalYearOf, fiscalMonths, todayLocal, endOfMonthDate, ymOf,
+  addMonths, monthsBetween, monthRange, fiscalYearOf, fiscalMonths, todayLocal, endOfMonthDate, ymOf, addMonthsToDate,
 } from '../../src/domain/month';
 
 describe('month', () => {
@@ -29,5 +29,11 @@ describe('month', () => {
   });
   test('todayLocal はローカル日付', () => {
     expect(todayLocal(new Date('2026-11-30T15:30:00Z'))).toBe('2026-12-01');
+  });
+  test('addMonthsToDate は月末に丸める', () => {
+    expect(addMonthsToDate('2027-01-31', 1)).toBe('2027-02-28');
+    expect(addMonthsToDate('2027-12-25', 2)).toBe('2028-02-25');
+    expect(addMonthsToDate('2028-01-31', 1)).toBe('2028-02-29');
+    expect(addMonthsToDate('2026-12-25', 0)).toBe('2026-12-25');
   });
 });

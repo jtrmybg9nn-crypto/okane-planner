@@ -58,3 +58,10 @@ export function endOfMonthDate(ym: YM): ISODate {
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${ym}-${p2(last)}`;
 }
+
+/** Same day of month, clamped to the target month's last day. */
+export function addMonthsToDate(d: ISODate, n: number): ISODate {
+  const target = addMonths(ymOf(d), n);
+  const day = Math.min(Number(d.slice(8, 10)), Number(endOfMonthDate(target).slice(8, 10)));
+  return `${target}-${p2(day)}`;
+}
