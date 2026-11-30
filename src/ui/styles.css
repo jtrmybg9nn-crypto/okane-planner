@@ -167,3 +167,23 @@ button { cursor: pointer; }
 .txn-memo { font-size: 13px; }
 .txn-amount { flex: none; font-weight: 700; }
 .txn-amount.income { color: var(--accent); }
+
+/* plan screen */
+.plan-seg { margin-bottom: 16px; }
+.plan-seg .seg-btn { min-height: 44px; font-size: 14px; }
+.section-title { font-size: 18px; margin: 8px 0; }
+.fy-switch { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
+.fy-label { font-size: 18px; font-weight: 700; min-width: 7em; text-align: center; }
+.btn.wide { width: 100%; margin-bottom: 8px; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; border: 1px solid var(--line); border-radius: 12px; }
+.alloc-table { border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+.alloc-table th, .alloc-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.alloc-table .row-head { position: sticky; left: 0; background: var(--surface); text-align: left; font-weight: 600; z-index: 1; }
+.alloc-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.alloc-table .current { background: var(--line); }
+.alloc-table .row-head.current { background: var(--surface); }
+.alloc-table .total-row th, .alloc-table .total-row td { font-weight: 700; }
+.alloc-table .note { font-size: 12px; min-width: 9em; white-space: normal; vertical-align: top; }
+.month-btn { min-height: 44px; min-width: 56px; border: 0; background: none; font-weight: 700; }
+.editor-line { margin: 0 0 12px; font-size: 14px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

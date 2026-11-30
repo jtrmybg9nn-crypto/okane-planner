@@ -4,6 +4,7 @@ import { data } from '../state/store';
 import { TabBar, type TabName } from './TabBar';
 import { HomeScreen } from './home/HomeScreen';
 import { MonthScreen } from './month/MonthScreen';
+import { PlanScreen } from './plan/PlanScreen';
 import { Onboarding } from './onboarding/Onboarding';
 
 function Placeholder({ name }: { name: string }) {
@@ -19,7 +20,7 @@ function Placeholder({ name }: { name: string }) {
 const SCREENS: Record<TabName, () => ComponentChildren> = {
   ホーム: () => <HomeScreen />,
   今月: () => <MonthScreen />,
-  計画: () => <Placeholder name="計画" />,
+  計画: () => <PlanScreen />,
   見通し: () => <Placeholder name="見通し" />,
   設定: () => <Placeholder name="設定" />,
 };
