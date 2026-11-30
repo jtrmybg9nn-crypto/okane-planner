@@ -6,8 +6,9 @@ import { data, initStore, today } from '../../src/state/store';
 import { App } from '../../src/ui/App';
 
 let n = 0;
+let db: Awaited<ReturnType<typeof openAppDb>>;
 beforeEach(async () => {
-  const db = await openAppDb(`onb-test-${n++}`);
+  db = await openAppDb(`onb-test-${n++}`);
   today.value = '2026-12-10';
   await initStore(db);
 });
@@ -53,5 +54,16 @@ describe('onboarding', () => {
     expect(screen.getAllByText('¥40,000').length).toBeGreaterThan(0);
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
     expect(tabs).toEqual(['ホーム', '今月', '計画', '見通し', '設定']);
+  });
+
+  test('save failure shows an error and keeps the input', async () => {
+    render(<App />);
+    setField('いまの手元のお金の合計', '50000');
+    setField('次に仕送りが入る日', '2026-12-25');
+    db.close();
+    fireEvent.click(screen.getByRole('button', { name: 'はじめる' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('保存できませんでした。もう一度お試しください');
+    expect((screen.getByLabelText('いまの手元のお金の合計') as HTMLInputElement).value).toBe('50000');
+    expect(data.value.settings).toBeNull();
   });
 });

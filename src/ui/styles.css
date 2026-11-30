@@ -114,7 +114,7 @@ button { cursor: pointer; }
 }
 .banner-text { flex: 1; }
 .banner-action, .banner-close {
-  min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--accent); font-weight: 700;
+  min-height: 52px; padding: 0 10px; border: 0; background: none; color: var(--accent); font-weight: 700;
 }
 
 .sheet-backdrop {
@@ -130,3 +130,5 @@ button { cursor: pointer; }
 .sheet-close { min-height: 52px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-weight: 700; }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+
+.error { color: var(--negative); font-size: 14px; margin: 0 0 8px; }

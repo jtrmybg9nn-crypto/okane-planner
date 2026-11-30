@@ -10,6 +10,7 @@ export function Onboarding() {
   const [amount, setAmount] = useState('80000');
   const [interval, setInterval] = useState('2');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const valid = isInt(balance, 0) && /^\d{4}-\d{2}-\d{2}$/.test(nextDate) && isInt(amount, 1) && isInt(interval, 1);
   const target = isInt(amount, 1) && isInt(interval, 1) ? Math.floor(Number(amount) / Number(interval)) : null;
@@ -18,10 +19,13 @@ export function Onboarding() {
     e.preventDefault();
     if (!valid || busy) return;
     setBusy(true);
+    setError(null);
     try {
       await completeOnboarding({
         startBalance: Number(balance), nextDate, amount: Number(amount), intervalMonths: Number(interval),
       });
+    } catch {
+      setError('保存できませんでした。もう一度お試しください');
     } finally {
       setBusy(false);
     }
@@ -47,6 +51,7 @@ export function Onboarding() {
         <input type="text" inputMode="numeric" value={interval} onInput={(e) => setInterval(e.currentTarget.value)} />
       </label>
       <p class="target">月の目安 <strong>{target === null ? '—' : formatYen(target)}</strong></p>
+      {error && <p class="error" role="alert">{error}</p>}
       <button type="submit" class="btn primary" disabled={!valid || busy}>はじめる</button>
     </form>
   );

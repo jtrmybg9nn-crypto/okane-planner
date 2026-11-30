@@ -2,14 +2,15 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { openAppDb } from '../../src/db/db';
-import { completeOnboarding, data, initStore, today } from '../../src/state/store';
+import { completeOnboarding, data, initStore, saveSettings, today } from '../../src/state/store';
 import { App } from '../../src/ui/App';
 
 let n = 0;
+let db: Awaited<ReturnType<typeof openAppDb>>;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T12:00:00+09:00'));
-  const db = await openAppDb(`home-test-${n++}`);
+  db = await openAppDb(`home-test-${n++}`);
   today.value = '2026-12-10';
   await initStore(db);
   await completeOnboarding({ startBalance: 50000, nextDate: '2026-12-25', amount: 80000, intervalMonths: 2 });
@@ -100,15 +101,52 @@ describe('home', () => {
       expect(screen.getByRole('button', { name })).toBeTruthy();
   });
 
-  test('詳細 reveals memo and date; date used', async () => {
+  test('詳細 date overrides today and memo is stored', async () => {
+    await saveSettings({ ...data.value.settings!, startDate: '2026-12-01' });
     fireEvent.click(screen.getByRole('button', { name: '詳細' }));
     const date = screen.getByLabelText('日付') as HTMLInputElement;
     expect(date.max).toBe('2026-12-10');
-    expect(date.min).toBe('2026-12-10');
+    expect(date.min).toBe('2026-12-01');
+    fireEvent.input(date, { target: { value: '2026-12-05' } });
     fireEvent.input(screen.getByLabelText('メモ'), { target: { value: 'ラーメン' } });
     press('5', '0', '0');
     fireEvent.click(screen.getByRole('button', { name: '食費' }));
     await waitFor(() => expect(data.value.txns).toHaveLength(1));
-    expect(data.value.txns[0].memo).toBe('ラーメン');
+    expect(data.value.txns[0]).toMatchObject({ memo: 'ラーメン', date: '2026-12-05' });
+  });
+
+  test('date outside the range is not saved and shows an error', async () => {
+    fireEvent.click(screen.getByRole('button', { name: '詳細' }));
+    fireEvent.input(screen.getByLabelText('日付'), { target: { value: '2026-11-01' } });
+    press('5', '0', '0');
+    fireEvent.click(screen.getByRole('button', { name: '食費' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('日付は出発日から今日までの範囲で選んでください');
+    expect(data.value.txns).toHaveLength(0);
+    expect(amountText()).toBe('¥500');
+    expect((screen.getByLabelText('日付') as HTMLInputElement).value).toBe('2026-11-01');
+  });
+
+  test('save failure restores the input and shows an error', async () => {
+    fireEvent.click(screen.getByRole('button', { name: '詳細' }));
+    fireEvent.input(screen.getByLabelText('メモ'), { target: { value: 'パン' } });
+    press('3', '0', '0');
+    db.close();
+    fireEvent.click(screen.getByRole('button', { name: '食費' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('記録できませんでした。もう一度お試しください');
+    expect(amountText()).toBe('¥300');
+    expect((screen.getByLabelText('メモ') as HTMLInputElement).value).toBe('パン');
+    expect(data.value.txns).toHaveLength(0);
+  });
+
+  test('undo failure keeps the toast and shows an error', async () => {
+    press('3', '0', '0');
+    fireEvent.click(screen.getByRole('button', { name: '食費' }));
+    await waitFor(() => expect(data.value.txns).toHaveLength(1));
+    const undo = await screen.findByRole('button', { name: '取り消す' });
+    db.close();
+    fireEvent.click(undo);
+    expect((await screen.findByRole('alert')).textContent).toBe('取り消せませんでした');
+    expect(screen.getByRole('button', { name: '取り消す' })).toBeTruthy();
+    expect(data.value.txns).toHaveLength(1);
   });
 });

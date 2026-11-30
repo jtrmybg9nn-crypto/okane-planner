@@ -16,6 +16,8 @@ export function HomeScreen() {
   const [memo, setMemo] = useState('');
   const [date, setDate] = useState('');
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -27,27 +29,50 @@ export function HomeScreen() {
     .sort((a, b) => a.order - b.order);
 
   const record = async (categoryId: string, name: string) => {
-    if (amount === 0) return;
+    if (amount === 0 || busy.current) return;
+    if (date && (date < settings.startDate || date > today.value)) {
+      setError('日付は出発日から今日までの範囲で選んでください');
+      return;
+    }
     const paid = amount;
     const memoText = memo.trim();
+    const prev = { memo, date };
+    busy.current = true;
+    setError(null);
     setAmount(0);
     setMemo('');
     setDate('');
-    const txn = await addTxn({
-      date: date || today.value, kind: 'expense', amount: paid, categoryId, method,
-      ...(memoText ? { memo: memoText } : {}), source: 'manual',
-    });
-    clearTimeout(timer.current);
-    setToast({ id: txn.id, text: `${name} ${formatYen(paid)} を記録しました` });
-    timer.current = setTimeout(() => setToast(null), 4000);
+    try {
+      const txn = await addTxn({
+        date: date || today.value, kind: 'expense', amount: paid, categoryId, method,
+        ...(memoText ? { memo: memoText } : {}), source: 'manual',
+      });
+      clearTimeout(timer.current);
+      setToast({ id: txn.id, text: `${name} ${formatYen(paid)} を記録しました` });
+      timer.current = setTimeout(() => setToast(null), 4000);
+    } catch {
+      setAmount(paid);
+      setMemo(prev.memo);
+      setDate(prev.date);
+      setError('記録できませんでした。もう一度お試しください');
+    } finally {
+      busy.current = false;
+    }
   };
 
   const undo = async () => {
-    if (!toast) return;
-    const id = toast.id;
-    clearTimeout(timer.current);
-    setToast(null);
-    await deleteTxn(id);
+    if (!toast || busy.current) return;
+    busy.current = true;
+    setError(null);
+    try {
+      await deleteTxn(toast.id);
+      clearTimeout(timer.current);
+      setToast(null);
+    } catch {
+      setError('取り消せませんでした');
+    } finally {
+      busy.current = false;
+    }
   };
 
   return (
@@ -97,6 +122,8 @@ export function HomeScreen() {
           </label>
         </div>
       )}
+
+      {error && <p class="error" role="alert">{error}</p>}
 
       <Keypad onKey={(k: KeyName) => setAmount((a) => applyKey(a, k))} />
 
