@@ -1,0 +1,96 @@
+import { describe, expect, test } from 'vitest';
+import type { AppData, PlannedExpense, Settings, Txn } from '../../src/domain/types';
+import { defaultSettings } from '../../src/domain/defaults';
+import { createFund } from '../../src/domain/sinkingFund';
+import { forecast, forecastMonths } from '../../src/domain/forecast';
+
+const settings = defaultSettings(50000, '2026-12-01', '2026-12-25');
+const txn = (p: Partial<Txn>): Txn => ({
+  id: 't', date: '2026-12-03', kind: 'expense', amount: 0, method: 'cash', source: 'manual', ...p,
+});
+const base = (over: Partial<Omit<AppData, "settings">> = {}): AppData & { settings: Settings } => ({
+  settings, categories: [], txns: [], plannedExpenses: [], monthPlans: [], adjustments: [],
+  reviews: [], goal: null, ...over,
+});
+const txns = [txn({ id: 'a', date: '2026-11-30', amount: 999 }), txn({ id: 'b', amount: 650, categoryId: 'food' })];
+const summary = (rows: ReturnType<typeof forecast>) => rows.map(r => [r.month, r.kind, r.balance]);
+
+describe('forecastMonths', () => {
+  test('uses goal month when it is further out', () => {
+    expect(forecastMonths(2, { month: '2030-03', targetBalance: 0 }, '2026-12-10')).toBe(40);
+  });
+  test('uses 12 * years otherwise', () => {
+    expect(forecastMonths(2, null, '2026-12-10')).toBe(24);
+    expect(forecastMonths(2, { month: '2027-01', targetBalance: 0 }, '2026-12-10')).toBe(24);
+  });
+});
+
+describe('forecast', () => {
+  test('current and plan rows', () => {
+    const rows = forecast({ data: base({ txns }), today: '2026-12-10', months: 3 });
+    expect(summary(rows)).toEqual([
+      ['2026-12', 'current', 90000],
+      ['2027-01', 'plan', 50000],
+      ['2027-02', 'plan', 90000],
+    ]);
+    expect(rows[0]).toMatchObject({ income: 80000, spending: 40000 - 650 + 650, plannedPayments: [], periodStart: true });
+    expect(rows[1]).toMatchObject({ income: 0, spending: 40000, periodStart: false });
+    expect(rows[2]).toMatchObject({ income: 80000, periodStart: true });
+  });
+
+  test('received allowance is not added again', () => {
+    const t = [...txns, txn({ id: 'c', date: '2026-12-02', kind: 'income', amount: 80000, source: 'allowance' })];
+    const rows = forecast({ data: base({ txns: t }), today: '2026-12-10', months: 1 });
+    expect(rows[0].balance).toBe(49350 + 80000 - (40000 - 650));
+    expect(rows[0].income).toBe(80000);
+  });
+
+  test('planned expense due in a plan month', () => {
+    const pe: PlannedExpense = {
+      id: 'p1', name: '定期券', amount: 30000,
+      schedule: { type: 'once', dueDate: '2027-01-20' },
+      fund: createFund(30000, { type: 'once', dueDate: '2027-01-20' }, '2026-12'),
+    };
+    const rows = forecast({ data: base({ txns, plannedExpenses: [pe] }), today: '2026-12-10', months: 3 });
+    expect(summary(rows)).toEqual([
+      ['2026-12', 'current', 105000],
+      ['2027-01', 'plan', 50000],
+      ['2027-02', 'plan', 90000],
+    ]);
+    expect(rows[1].plannedPayments).toEqual([{ name: '定期券', amount: 30000 }]);
+  });
+
+  test('unpaid planned expense due this month is deducted; paid one is not', () => {
+    const pe: PlannedExpense = {
+      id: 'p1', name: '保険', amount: 10000,
+      schedule: { type: 'once', dueDate: '2026-12-20' }, fund: [],
+    };
+    const unpaid = forecast({ data: base({ plannedExpenses: [pe] }), today: '2026-12-10', months: 1 });
+    expect(unpaid[0].balance).toBe(50000 + 80000 - 40000 - 10000);
+    expect(unpaid[0].plannedPayments).toEqual([{ name: '保険', amount: 10000 }]);
+    const paid = [txn({ id: 'x', date: '2026-12-05', amount: 10000, plannedExpenseId: 'p1' })];
+    const rows = forecast({ data: base({ plannedExpenses: [pe], txns: paid }), today: '2026-12-10', months: 1 });
+    expect(rows[0].balance).toBe(50000 - 10000 + 80000 - 40000);
+    expect(rows[0].spending).toBe(10000 + 40000);
+  });
+
+  test('past months are actual rows', () => {
+    const t = [
+      txn({ id: 'a', date: '2026-12-03', amount: 1000 }),
+      txn({ id: 'b', date: '2027-01-10', amount: 2000 }),
+      txn({ id: 'c', date: '2027-01-12', amount: 5000, plannedExpenseId: 'p1' }),
+      txn({ id: 'd', date: '2026-12-25', kind: 'income', amount: 80000, source: 'allowance' }),
+    ];
+    const pe: PlannedExpense = {
+      id: 'p1', name: '保険', amount: 5000, schedule: { type: 'once', dueDate: '2027-01-12' }, fund: [],
+    };
+    const rows = forecast({ data: base({ txns: t, plannedExpenses: [pe] }), today: '2027-02-10', months: 2 });
+    expect(rows.map(r => [r.month, r.kind])).toEqual([
+      ['2026-12', 'actual'], ['2027-01', 'actual'], ['2027-02', 'current'], ['2027-03', 'plan'],
+    ]);
+    expect(rows[0]).toMatchObject({ balance: 129000, income: 80000, spending: 1000, plannedPayments: [], periodStart: true });
+    expect(rows[1]).toMatchObject({
+      balance: 122000, income: 0, spending: 7000, plannedPayments: [{ name: '保険', amount: 5000 }],
+    });
+  });
+});
