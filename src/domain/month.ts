@@ -1,5 +1,4 @@
-export type ISODate = string; // YYYY-MM-DD (local)
-export type YM = string; // YYYY-MM
+import type { YM, ISODate } from './types';
 
 const p2 = (n: number) => String(n).padStart(2, '0');
 
