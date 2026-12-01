@@ -74,3 +74,10 @@ export function daysBetween(a: ISODate, b: ISODate): number {
   };
   return Math.round((ms(b) - ms(a)) / 86_400_000);
 }
+
+/** The date `n` days after `d` (UTC math on Y/M/D, so DST never matters). */
+export function addDays(d: ISODate, n: number): ISODate {
+  const [y, m, day] = d.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, day + n));
+  return `${t.getUTCFullYear()}-${p2(t.getUTCMonth() + 1)}-${p2(t.getUTCDate())}`;
+}

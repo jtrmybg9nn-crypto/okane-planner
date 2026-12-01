@@ -15,7 +15,7 @@ vi.mock('../../src/domain/defaults', async (orig) => {
 
 import { openAppDb, loadAll, replaceAll, type AppDb } from '../../src/db/db';
 import {
-  data, today, initStore, completeOnboarding, saveReview, setMonthPlans, saveCategories,
+  data, today, initStore, completeOnboarding, saveReview, setMonthPlans, saveCategories, receiveAllowance, deleteTxn,
 } from '../../src/state/store';
 import type { AppData, Review } from '../../src/domain/types';
 
@@ -83,6 +83,18 @@ describe('atomic writes (R27)', () => {
     const byOrder = (xs: { order: number; name: string }[]) => [...xs].sort((a, b) => a.order - b.order).map((c) => c.name);
     expect(byOrder((await loadAll(db)).categories)).toEqual(byOrder(before));
     expect(data.value.categories).toBe(before);
+  });
+
+  test('deleteTxn of the latest allowance: a failing settings write keeps the record and nextDate', async () => {
+    await completeOnboarding(ONB);
+    today.value = '2026-12-25';
+    await receiveAllowance();
+    const before = data.value;
+    data.value = { ...before, settings: { ...before.settings!, bad } as never };
+    await expect(deleteTxn(before.txns[0].id)).rejects.toBeTruthy();
+    expect((await loadAll(db)).txns).toHaveLength(1);
+    expect((await loadAll(db)).settings!.income.nextDate).toBe('2027-02-25');
+    expect(data.value.txns).toHaveLength(1);
   });
 
   test('replaceAll: a good item then a bad one keeps the old data and raises no unhandled rejection', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  addMonths, monthsBetween, monthRange, fiscalYearOf, fiscalMonths, todayLocal, endOfMonthDate, ymOf, addMonthsToDate, daysBetween,
+  addDays, addMonths, monthsBetween, monthRange, fiscalYearOf, fiscalMonths, todayLocal, endOfMonthDate, ymOf, addMonthsToDate, daysBetween,
 } from '../../src/domain/month';
 
 describe('month', () => {
@@ -44,4 +44,12 @@ describe('daysBetween', () => {
   test('across a year end', () => expect(daysBetween('2026-12-25', '2027-01-05')).toBe(11));
   test('b before a is negative', () => expect(daysBetween('2026-12-10', '2026-12-01')).toBe(-9));
   test('is not affected by DST', () => expect(daysBetween('2026-03-01', '2026-04-01')).toBe(31));
+});
+
+describe('addDays', () => {
+  test('crosses month and year ends', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2027-02-28', 1)).toBe('2027-03-01');
+    expect(addDays('2026-12-10', 1)).toBe('2026-12-11');
+  });
 });

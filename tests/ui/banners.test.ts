@@ -26,7 +26,8 @@ describe('homeBanners', () => {
   });
 
   test('allowance boundary', () => {
-    expect(kinds(base(), '2026-12-24')).toEqual([]);
+    expect(kinds(base(), '2026-12-17')).toEqual([]); // 8 days before: closed (R25)
+    expect(homeBanners(base(), '2026-12-18')).toEqual([{ kind: 'allowance', amount: 80000 }]); // 7 days before: open
     expect(homeBanners(base(), '2026-12-25')).toEqual([{ kind: 'allowance', amount: 80000 }]);
   });
 

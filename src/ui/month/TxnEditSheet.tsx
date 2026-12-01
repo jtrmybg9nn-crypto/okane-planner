@@ -1,5 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { data, deleteTxn, today, updateTxn } from '../../state/store';
+import { isLatestAllowance } from '../../domain/balance';
 import { formatYen } from '../../domain/money';
 import type { Txn } from '../../domain/types';
 import { Sheet } from '../Sheet';
@@ -103,6 +104,9 @@ export function TxnEditSheet({ txn, label, onClose }: { txn: Txn; label: string;
         </>
       )}
       {error && <p class="error" role="alert">{error}</p>}
+      {confirming && isLatestAllowance(data.value.txns, txn) && (
+        <p class="muted">次の仕送り日も1回分戻ります</p>
+      )}
       {confirming ? (
         <div class="row">
           <button type="button" class="btn danger" onClick={remove}>削除する</button>

@@ -95,12 +95,56 @@ describe('receiveAllowance', () => {
       expect(d.settings!.income.nextDate).toBe('2027-02-25');
     }
   });
-  test('before nextDate is a no-op', async () => {
-    await completeOnboarding(ONB); // nextDate 2026-12-25, today 2026-12-10
+  test('eight days before nextDate is a no-op (window closed)', async () => {
+    await completeOnboarding(ONB); // nextDate 2026-12-25
+    today.value = '2026-12-17';
     await receiveAllowance();
     expect(data.value.txns).toHaveLength(0);
     expect(data.value.settings!.income.nextDate).toBe('2026-12-25');
     expect((await loadAll(db)).txns).toHaveLength(0);
+  });
+  test('two days early records the allowance on that day and advances from the stored nextDate (R25)', async () => {
+    await completeOnboarding(ONB);
+    today.value = '2026-12-23';
+    await receiveAllowance();
+    expect(data.value.txns[0]).toMatchObject({ date: '2026-12-23', amount: 80000, source: 'allowance' });
+    expect(data.value.settings!.income.nextDate).toBe('2027-02-25');
+  });
+  test('seven days before opens the window; a chosen date and amount are used', async () => {
+    await completeOnboarding(ONB);
+    today.value = '2026-12-18';
+    await receiveAllowance({ date: '2026-12-16', amount: 75000 });
+    expect(data.value.txns[0]).toMatchObject({ date: '2026-12-16', amount: 75000, source: 'allowance', method: 'cash' });
+    expect(data.value.settings!.income.nextDate).toBe('2027-02-25');
+    expect((await loadAll(db)).settings!.income.nextDate).toBe('2027-02-25');
+  });
+  test('deleting the latest allowance record rolls nextDate back one interval, atomically', async () => {
+    await completeOnboarding(ONB);
+    today.value = '2026-12-23';
+    await receiveAllowance();
+    const id = data.value.txns[0].id;
+    await deleteTxn(id);
+    expect(data.value.txns).toHaveLength(0);
+    expect(data.value.settings!.income.nextDate).toBe('2026-12-25');
+    const d = await loadAll(db);
+    expect(d.txns).toHaveLength(0);
+    expect(d.settings!.income.nextDate).toBe('2026-12-25');
+  });
+  test('deleting an older allowance record or a manual income leaves nextDate alone', async () => {
+    await completeOnboarding(ONB);
+    today.value = '2026-12-25';
+    await receiveAllowance();
+    today.value = '2027-02-25';
+    await receiveAllowance();
+    expect(data.value.settings!.income.nextDate).toBe('2027-04-25');
+    const [older, latest] = data.value.txns;
+    await deleteTxn(older.id);
+    expect(data.value.settings!.income.nextDate).toBe('2027-04-25');
+    const manual = await addTxn({ date: '2027-03-01', kind: 'income', amount: 5, method: 'cash', source: 'manual' });
+    await deleteTxn(manual.id);
+    expect(data.value.settings!.income.nextDate).toBe('2027-04-25');
+    await deleteTxn(latest.id);
+    expect(data.value.settings!.income.nextDate).toBe('2027-02-25');
   });
   test('failed op does not break the chain; concurrent different ops both survive', async () => {
     await completeOnboarding(ONB);

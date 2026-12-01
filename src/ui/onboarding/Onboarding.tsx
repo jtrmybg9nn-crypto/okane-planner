@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { completeOnboarding } from '../../state/store';
+import { completeOnboarding, today } from '../../state/store';
+import { addDays } from '../../domain/month';
 import { formatYen } from '../../domain/money';
 
 const isInt = (s: string, min: number): boolean => /^\d+$/.test(s) && Number(s) >= min;
@@ -12,7 +13,9 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const valid = isInt(balance, 0) && /^\d{4}-\d{2}-\d{2}$/.test(nextDate) && isInt(amount, 1) && isInt(interval, 1);
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(nextDate);
+  const tooEarly = dateOk && nextDate <= today.value;
+  const valid = isInt(balance, 0) && dateOk && !tooEarly && isInt(amount, 1) && isInt(interval, 1);
   const target = isInt(amount, 1) && isInt(interval, 1) ? Math.floor(Number(amount) / Number(interval)) : null;
 
   const submit = async (e: Event) => {
@@ -40,8 +43,9 @@ export function Onboarding() {
       </label>
       <label class="field">
         <span>次に仕送りが入る日</span>
-        <input type="date" value={nextDate} onInput={(e) => setNextDate(e.currentTarget.value)} />
+        <input type="date" min={addDays(today.value, 1)} value={nextDate} onInput={(e) => setNextDate(e.currentTarget.value)} />
       </label>
+      {tooEarly && <p class="error">次の仕送りの日は明日以降の日付を選んでください</p>}
       <label class="field">
         <span>仕送りの金額</span>
         <input type="text" inputMode="numeric" value={amount} onInput={(e) => setAmount(e.currentTarget.value)} />

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
-import { data, doReconcile } from '../../state/store';
-import { currentBalance } from '../../domain/balance';
+import { data, doReconcile, today } from '../../state/store';
+import { allowanceWindowOpen, currentBalance } from '../../domain/balance';
 import { formatYen } from '../../domain/money';
 import { Sheet } from '../Sheet';
 import { parseAmount } from './fields';
@@ -52,6 +52,9 @@ export function ReconcileSheet({ onClose, onDone }: { onClose: () => void; onDon
       <p>
         合計 <strong data-testid="reconcile-total">{formatYen(total)}</strong>
       </p>
+      {allowanceWindowOpen(settings.income, today.value) && (
+        <p class="muted">仕送りの受け取りがまだ記録されていません。受け取っていれば、先に記録してください</p>
+      )}
       {error && <p class="error" role="alert">{error}</p>}
       <button type="button" class="btn primary wide" disabled={!valid} onClick={submit}>確定</button>
     </Sheet>

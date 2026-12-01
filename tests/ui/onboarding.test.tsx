@@ -43,6 +43,22 @@ describe('onboarding', () => {
     expect(btn.disabled).toBe(true);
   });
 
+  test('次に仕送りが入る日 must be after today (R25)', () => {
+    render(<App />);
+    const btn = screen.getByRole('button', { name: 'はじめる' }) as HTMLButtonElement;
+    setField('いまの手元のお金の合計', '50000');
+    const msg = '次の仕送りの日は明日以降の日付を選んでください';
+    expect((screen.getByLabelText('次に仕送りが入る日') as HTMLInputElement).min).toBe('2026-12-11');
+    for (const d of ['2026-12-10', '2026-12-01']) {
+      setField('次に仕送りが入る日', d);
+      expect(btn.disabled).toBe(true);
+      expect(screen.getByText(msg)).toBeTruthy();
+    }
+    setField('次に仕送りが入る日', '2026-12-11');
+    expect(btn.disabled).toBe(false);
+    expect(screen.queryByText(msg)).toBeNull();
+  });
+
   test('submitting stores settings and shows home', async () => {
     render(<App />);
     setField('いまの手元のお金の合計', '50000');

@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { allowanceWindowOpen } from '../../domain/balance';
 import { daysBetween, todayLocal } from '../../domain/month';
 import { pendingReviews } from '../../domain/periods';
 import type { AppData, ISODate, Period } from '../../domain/types';
@@ -20,7 +21,7 @@ export function homeBanners(data: AppData, today: ISODate): HomeBanner[] {
   const out: HomeBanner[] = [];
   const [oldest] = pendingReviews(s.income, s.startDate, data.reviews, today);
   if (oldest) out.push({ kind: 'review', period: oldest });
-  if (today >= s.income.nextDate) out.push({ kind: 'allowance', amount: s.income.amount });
+  if (allowanceWindowOpen(s.income, today)) out.push({ kind: 'allowance', amount: s.income.amount });
   if (daysBetween(s.startDate, today) >= 30
     && (!s.lastBackupAt || daysBetween(todayLocal(new Date(s.lastBackupAt)), today) >= 30)) {
     out.push({ kind: 'backup' });

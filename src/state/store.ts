@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import { deleteItem, loadAll, putItem, putMany, type AppDb, type StoreName } from '../db/db';
 import { restoreFromText } from '../db/backup';
-import { currentBalance } from '../domain/balance';
+import { allowanceWindowOpen, currentBalance, isLatestAllowance } from '../domain/balance';
 import { defaultCategories, defaultSettings, newId } from '../domain/defaults';
 import { addMonthsToDate, todayLocal, ymOf } from '../domain/month';
 import { reconcile } from '../domain/reconcile';
@@ -87,15 +87,28 @@ async function updateTxnOp(t: Txn): Promise<void> {
 }
 
 async function deleteTxnOp(id: string): Promise<void> {
-  await deleteItem(needDb(), 'txns', id);
+  const d = needDb();
+  const txn = data.value.txns.find((t) => t.id === id);
+  const s = data.value.settings;
+  if (txn && s && isLatestAllowance(data.value.txns, txn)) {
+    // Deleting the latest allowance record also moves the next allowance date back (R25).
+    const back: Settings = {
+      ...s, income: { ...s.income, nextDate: addMonthsToDate(s.income.nextDate, -s.income.intervalMonths) },
+    };
+    await putMany(d, [{ store: 'settings', value: back }], [{ store: 'txns', key: id }]);
+    patch({ txns: data.value.txns.filter((t) => t.id !== id), settings: back });
+    return;
+  }
+  await deleteItem(d, 'txns', id);
   patch({ txns: data.value.txns.filter((t) => t.id !== id) });
 }
 
-async function receiveAllowanceOp(): Promise<void> {
+async function receiveAllowanceOp(opts: { date?: ISODate; amount?: number; memo?: string } = {}): Promise<void> {
   const s = needSettings();
-  if (today.value < s.income.nextDate) return; // already received this cycle
+  if (!allowanceWindowOpen(s.income, today.value)) return; // too early for this cycle
   const txn: Txn = {
-    id: newId(), date: today.value, kind: 'income', amount: s.income.amount, method: 'cash', source: 'allowance',
+    id: newId(), date: opts.date ?? today.value, kind: 'income', amount: opts.amount ?? s.income.amount,
+    method: 'cash', source: 'allowance', ...(opts.memo ? { memo: opts.memo } : {}),
   };
   const next: Settings = {
     ...s, income: { ...s.income, nextDate: addMonthsToDate(s.income.nextDate, s.income.intervalMonths) },
