@@ -39,7 +39,7 @@ export function forecast(args: {
   const first = ymOf(settings.startDate) < current ? ymOf(settings.startDate) : current;
   const last = addMonths(current, months - 1);
   const rows: ForecastRow[] = [];
-  const matched = new Map(plannedExpenses.map(pe => [pe.id, matchPayments(pe, txns, ymOf(settings.startDate))]));
+  const matched = new Map(plannedExpenses.map(pe => [pe.id, matchPayments(pe, txns, settings.startDate)]));
   const remainder = (pe: PlannedExpense, month: YM) =>
     Math.max(0, pe.amount - (matched.get(pe.id)!.get(month) ?? 0));
   const owing = (pes: PlannedExpense[], month: YM) =>

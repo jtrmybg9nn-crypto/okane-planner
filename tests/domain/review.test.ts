@@ -181,4 +181,16 @@ describe('computeReview: split payments and one horizon (R32)', () => {
     const second = review(pe, t, { start: '2027-02', end: '2027-03' }).planned[0].paid;
     expect(first + second).toBe(15000);
   });
+
+  test('N6: a bill recorded late stays in its own period', () => {
+    const pe: PlannedExpense = {
+      id: 'm', name: '携帯代', amount: 8000, schedule: { type: 'recurring', intervalMonths: 1, firstDueDate: '2027-01-05' }, fund: [],
+    };
+    const t = [
+      txn({ id: '1', plannedExpenseId: 'm', amount: 8000, date: '2027-01-22' }),
+      txn({ id: '2', plannedExpenseId: 'm', amount: 8000, date: '2027-02-05' }),
+      txn({ id: '3', plannedExpenseId: 'm', amount: 8000, date: '2027-03-05' }),
+    ];
+    expect(review(pe, t, { start: '2026-12', end: '2027-01' }).planned[0]).toMatchObject({ planned: 8000, paid: 8000 });
+  });
 });

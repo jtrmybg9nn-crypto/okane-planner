@@ -47,7 +47,7 @@ export function computeReview(args: {
   for (const pe of ctx.plannedExpenses) {
     const due = dueMonths(pe, period.start, period.end);
     if (due.length === 0) continue;
-    const matched = matchPayments(pe, txns, ymOf(ctx.settings.startDate));
+    const matched = matchPayments(pe, txns, ctx.settings.startDate);
     planned.push({
       plannedExpenseId: pe.id, name: pe.name, dueMonth: due[0], planned: pe.amount * due.length,
       paid: sum(due.map(m => matched.get(m) ?? 0)),

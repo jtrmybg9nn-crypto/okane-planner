@@ -151,4 +151,19 @@ describe('forecast: split and partial payments (R32, N1)', () => {
     expect(mar.plannedPayments).toEqual([{ name: '教材代', amount: 10000 }]);
     expect(mar.spending - none.find(r => r.month === '2027-03')!.spending).toBe(-20000);
   });
+
+  test('N6: a bill recorded late stays with its own month; later rows equal the on-time rows', () => {
+    const sch = { type: 'recurring', intervalMonths: 1, firstDueDate: '2027-01-05' } as const;
+    const ph: PlannedExpense = { id: 'ph', name: '携帯代', amount: 8000, schedule: sch, fund: createFund(8000, sch, '2026-12') };
+    const rows = (dates: string[]) => forecast({
+      data: base100({ plannedExpenses: [ph], txns: dates.map((d, i) => txn({ id: `p${i}`, date: d, amount: 8000, plannedExpenseId: 'ph' })) }),
+      today: '2027-03-10', months: 4,
+    });
+    const late = rows(['2027-01-22', '2027-02-05', '2027-03-05']);
+    const onTime = rows(['2027-01-05', '2027-02-05', '2027-03-05']);
+    const future = (r: ReturnType<typeof rows>) => r.filter(x => x.month >= '2027-04').map(x => x.balance);
+    expect(future(late)).toEqual([84000, 44000, 84000]);
+    expect(future(late)).toEqual(future(onTime));
+    expect(late.find(r => r.month === '2027-04')!.plannedPayments).toEqual([{ name: '携帯代', amount: 8000 }]);
+  });
 });

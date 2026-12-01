@@ -9,12 +9,14 @@ const dueDateOf = (pe: PlannedExpense, m: YM): ISODate => {
 
 /**
  * Match one planned expense's linked payments to its due occurrences (R32).
- * Occurrences start at `startMonth`; the horizon depends only on the expense and its payments.
+ * Occurrences start at the start date's month; the horizon depends only on the expense and its payments.
  * Payments go in date (then id) order, each whole to the occurrence whose due date is nearest in
- * days among those not yet fully covered (earlier on a tie); when all are covered, to the nearest
- * anyway. Returns the matched amount per occurrence month (only months that got a payment).
+ * days among those not yet fully covered (earlier on a tie); when all are covered, to the covered
+ * occurrence of its own month, else it stays unmatched. A not-yet-covered occurrence due earlier in the
+ * payment's own month (on or after the start date) takes the payment first (R33). Returns the matched amount per occurrence month (only months that got a payment).
  */
-export function matchPayments(pe: PlannedExpense, txns: Txn[], startMonth: YM): Map<YM, number> {
+export function matchPayments(pe: PlannedExpense, txns: Txn[], startDate: ISODate): Map<YM, number> {
+  const startMonth = ymOf(startDate);
   const payments = txns
     .filter((t) => t.plannedExpenseId === pe.id)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -41,8 +43,11 @@ export function matchPayments(pe: PlannedExpense, txns: Txn[], startMonth: YM): 
     return best;
   };
   for (const p of payments) {
+    const pm = ymOf(p.date);
     const open = occ.filter((o) => (out.get(o.m) ?? 0) < pe.amount);
-    const target = nearest(p.date, open.length > 0 ? open : occ);
+    // R33: a bill falling due earlier in the payment's own month (and recordable) takes it first.
+    const target = open.find((o) => o.m === pm && o.due <= p.date && o.due >= startDate)
+      ?? (open.length > 0 ? nearest(p.date, open) : occ.find((o) => o.m === pm));
     if (!target) continue;
     out.set(target.m, (out.get(target.m) ?? 0) + p.amount);
   }
