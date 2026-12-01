@@ -217,3 +217,43 @@ describe('month screen', () => {
     expect(within(sheet()).getByRole('button', { name: '削除' })).toBeTruthy();
   });
 });
+
+describe('records of other months (R26)', () => {
+  const goToNextMonth = async () => {
+    await expense('食費', 1200, '2026-12-20', '先月の分');
+    today.value = '2027-01-10';
+    vi.setSystemTime(new Date('2027-01-10T12:00:00+09:00'));
+    open();
+  };
+
+  test('the list has a heading and a month switcher, defaulting to the current month', async () => {
+    await goToNextMonth();
+    expect(screen.getByRole('heading', { name: '記録' })).toBeTruthy();
+    expect(screen.getByText('2027年1月')).toBeTruthy();
+    expect(screen.queryAllByTestId('txn-row')).toHaveLength(0);
+    expect((screen.getByRole('button', { name: '次の月' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '前の月' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test('last month is reachable, editable and deletable; the summary stays on the current month', async () => {
+    await goToNextMonth();
+    fireEvent.click(screen.getByRole('button', { name: '前の月' }));
+    expect(screen.getByText('2026年12月')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '前の月' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(value('使った額')).toBe('¥0');
+    const row = screen.getByTestId('txn-row');
+    expect(row.textContent).toContain('先月の分');
+    fireEvent.click(row);
+    fireEvent.input(within(sheet()).getByLabelText('金額'), { target: { value: '1500' } });
+    fireEvent.click(within(sheet()).getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(data.value.txns[0].amount).toBe(1500));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('txn-row').textContent).toContain('¥1,500');
+    fireEvent.click(screen.getByTestId('txn-row'));
+    fireEvent.click(within(sheet()).getByRole('button', { name: '削除' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: '削除する' }));
+    await waitFor(() => expect(data.value.txns).toHaveLength(0));
+    fireEvent.click(screen.getByRole('button', { name: '次の月' }));
+    expect(screen.getByText('2027年1月')).toBeTruthy();
+  });
+});

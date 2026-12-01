@@ -1,11 +1,12 @@
 import { useState } from 'preact/hooks';
 import { ctx, data, today } from '../../state/store';
 import { formatYen } from '../../domain/money';
-import { ymOf } from '../../domain/month';
+import { addMonths, ymOf } from '../../domain/month';
 import {
   allocationsFor, dailySpent, planTotal, remainingThisMonth, spentByCategory, unallocated,
 } from '../../domain/plan';
-import type { Txn } from '../../domain/types';
+import type { Txn, YM } from '../../domain/types';
+import { formatYM } from '../plan/format';
 import { IncomeSheet } from './IncomeSheet';
 import { ReconcileSheet } from './ReconcileSheet';
 import { TxnEditSheet } from './TxnEditSheet';
@@ -18,6 +19,7 @@ export function MonthScreen() {
   const c = ctx.value;
   const [modal, setModal] = useState<Modal>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [shown, setShown] = useState<YM | null>(null);
   if (!c || !data.value.settings) return null;
 
   const { txns, categories, plannedExpenses } = data.value;
@@ -38,9 +40,11 @@ export function MonthScreen() {
       : catName(t.categoryId);
   const amountText = (t: Txn) => (t.kind === 'income' ? `+${formatYen(t.amount)}` : formatYen(t.amount));
 
+  const first = ymOf(data.value.settings.startDate);
+  const listMonth = shown !== null && shown >= first && shown <= month ? shown : month;
   const rows = txns
     .map((t, i) => ({ t, i }))
-    .filter(({ t }) => ymOf(t.date) === month)
+    .filter(({ t }) => ymOf(t.date) === listMonth)
     .sort((a, b) => (a.t.date === b.t.date ? b.i - a.i : a.t.date < b.t.date ? 1 : -1))
     .map(({ t }) => t);
 
@@ -93,6 +97,19 @@ export function MonthScreen() {
       <div class="row">
         <button type="button" class="btn" onClick={() => openModal({ kind: 'income' })}>収入を記録</button>
         <button type="button" class="btn" onClick={() => openModal({ kind: 'reconcile' })}>残高を合わせる</button>
+      </div>
+
+      <h2 class="section-title">記録</h2>
+      <div class="fy-switch">
+        <button
+          type="button" class="btn ghost" aria-label="前の月" disabled={listMonth <= first}
+          onClick={() => setShown(addMonths(listMonth, -1))}
+        >＜</button>
+        <span class="fy-label">{formatYM(listMonth)}</span>
+        <button
+          type="button" class="btn ghost" aria-label="次の月" disabled={listMonth >= month}
+          onClick={() => setShown(addMonths(listMonth, 1))}
+        >＞</button>
       </div>
 
       <ul class="txn-list">
