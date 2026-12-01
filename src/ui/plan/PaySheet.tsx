@@ -1,7 +1,11 @@
 import { useRef, useState } from 'preact/hooks';
 import { addTxn, data, today } from '../../state/store';
 import { formatYen } from '../../domain/money';
-import type { PlannedExpense } from '../../domain/types';
+import { addMonths, ymOf } from '../../domain/month';
+import { suggestOccurrence } from '../../domain/payments';
+import { dueMonths } from '../../domain/sinkingFund';
+import type { PlannedExpense, YM } from '../../domain/types';
+import { formatYM } from './format';
 import { Sheet } from '../Sheet';
 import { DATE_ERROR, SAVE_ERROR, dateInRange, parseAmount } from '../month/fields';
 
@@ -11,10 +15,18 @@ export function PaySheet({ pe, onClose, onPaid }: { pe: PlannedExpense; onClose:
   const [date, setDate] = useState(today.value);
   const [method, setMethod] = useState<'cash' | 'paypay'>('cash');
   const [memo, setMemo] = useState('');
+  const [picked, setPicked] = useState<YM | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
   const parsed = parseAmount(amount);
   const valid = parsed !== null && parsed >= 1;
+  const recurring = pe.schedule.type === 'recurring';
+  const months = recurring ? dueMonths(pe, ymOf(settings.startDate), addMonths(ymOf(today.value), 12)) : [];
+  const suggested = recurring ? suggestOccurrence(pe, data.value.txns, settings.startDate, date) : undefined;
+  const forMonth: YM | undefined = recurring
+    ? picked ?? suggested
+    : (pe.schedule.type === 'once' && dueMonths(pe, ymOf(settings.startDate), ymOf(pe.schedule.dueDate)).length > 0
+      ? ymOf(pe.schedule.dueDate) : undefined);
 
   const save = async () => {
     if (!valid || busy.current) return;
@@ -25,7 +37,7 @@ export function PaySheet({ pe, onClose, onPaid }: { pe: PlannedExpense; onClose:
       const m = memo.trim();
       await addTxn({
         date, kind: 'expense', amount: parsed, plannedExpenseId: pe.id, method,
-        ...(m ? { memo: m } : {}), source: 'manual',
+        ...(forMonth ? { forMonth } : {}), ...(m ? { memo: m } : {}), source: 'manual',
       });
       onPaid(`${pe.name} ${formatYen(parsed)} を記録しました`);
     } catch {
@@ -46,6 +58,14 @@ export function PaySheet({ pe, onClose, onPaid }: { pe: PlannedExpense; onClose:
         <span>日付</span>
         <input type="date" min={settings.startDate} max={today.value} value={date} onInput={(e) => setDate(e.currentTarget.value)} />
       </label>
+      {recurring && (
+        <label class="field">
+          <span>どの回の分ですか</span>
+          <select value={forMonth ?? ''} onInput={(e) => setPicked(e.currentTarget.value)}>
+            {months.map((m) => <option key={m} value={m}>{formatYM(m)}分</option>)}
+          </select>
+        </label>
+      )}
       <div class="seg" role="group" aria-label="支払い方法">
         {(['cash', 'paypay'] as const).map((k) => (
           <button key={k} type="button" class={method === k ? 'seg-btn active' : 'seg-btn'} aria-pressed={method === k} onClick={() => setMethod(k)}>

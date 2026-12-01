@@ -12,6 +12,7 @@ export interface Txn {
   plannedExpenseId?: string;   // ① 予定出費の支払いのとき（categoryId なし）
   method: 'cash' | 'paypay';
   memo?: string;
+  forMonth?: YM;               // 予定出費の支払いが、どの回の分か（PaySheet で記録したとき）
   source: 'manual' | 'reconcile' | 'allowance';
 }
 

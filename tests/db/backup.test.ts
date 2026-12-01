@@ -81,3 +81,18 @@ describe('readBackupInfo (M6)', () => {
     expect(() => readBackupInfo(JSON.stringify({ app: 'okane-planner', version: 2, data }))).toThrow(BackupError);
   });
 });
+
+describe('Txn.forMonth round trip (R34)', () => {
+  const withMonth: AppData = { ...data, txns: [{ ...sampleTxn, plannedExpenseId: 'pe', forMonth: '2027-02' }] };
+  test('export, parse and restore keep forMonth', async () => {
+    expect(parseBackup(exportBackup(withMonth, new Date()))).toEqual(withMonth);
+    const db = await openAppDb('restore-formonth');
+    await restoreFromText(db, exportBackup(withMonth, new Date()));
+    expect((await loadAll(db)).txns[0].forMonth).toBe('2027-02');
+  });
+  test('an old backup without the field still restores', async () => {
+    const db = await openAppDb('restore-no-formonth');
+    await restoreFromText(db, exportBackup(data, new Date()));
+    expect((await loadAll(db)).txns[0].forMonth).toBeUndefined();
+  });
+});
