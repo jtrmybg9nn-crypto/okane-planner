@@ -67,8 +67,10 @@ async function completeOnboardingOp(i: {
     monthlyTarget: Math.floor(i.amount / i.intervalMonths),
   };
   const categories = defaultCategories();
-  await put('settings', settings);
-  for (const c of categories) await put('categories', c);
+  await putMany(needDb(), [
+    { store: 'settings', value: settings },
+    ...categories.map((value) => ({ store: 'categories' as const, value })),
+  ]);
   patch({ settings, categories });
 }
 
@@ -128,17 +130,21 @@ async function saveMonthPlanOp(p: MonthPlan): Promise<void> {
 }
 
 async function setMonthPlansOp(plans: MonthPlan[]): Promise<void> {
-  const d = needDb();
   const keep = new Set(plans.map((p) => p.month));
-  for (const p of data.value.monthPlans) if (!keep.has(p.month)) await deleteItem(d, 'monthPlans', p.month);
-  for (const p of plans) await put('monthPlans', p);
+  await putMany(
+    needDb(),
+    plans.map((value) => ({ store: 'monthPlans' as const, value })),
+    data.value.monthPlans.filter((p) => !keep.has(p.month)).map((p) => ({ store: 'monthPlans' as const, key: p.month })),
+  );
   patch({ monthPlans: [...plans] });
 }
 
 async function saveReviewOp(r: Review, adjustments: Omit<Adjustment, 'id'>[]): Promise<void> {
   const adj: Adjustment[] = adjustments.map((a) => ({ ...a, id: newId() }));
-  await put('reviews', r);
-  for (const a of adj) await put('adjustments', a);
+  await putMany(needDb(), [
+    { store: 'reviews', value: r },
+    ...adj.map((value) => ({ store: 'adjustments' as const, value })),
+  ]);
   patch({
     reviews: upsert(data.value.reviews, r, (x) => x.period.start === r.period.start),
     adjustments: [...data.value.adjustments, ...adj],
@@ -157,7 +163,7 @@ async function saveSettingsOp(s: Settings): Promise<void> {
 }
 
 async function saveCategoriesOp(cs: Category[]): Promise<void> {
-  for (const c of cs) await put('categories', c);
+  await putMany(needDb(), cs.map((value) => ({ store: 'categories' as const, value })));
   patch({
     categories: cs.reduce((list, c) => upsert(list, c, (x) => x.id === c.id), data.value.categories),
   });

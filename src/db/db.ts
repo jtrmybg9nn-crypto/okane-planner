@@ -56,9 +56,9 @@ export async function deleteItem(db: AppDb, store: StoreName, key: string): Prom
 
 export async function replaceAll(db: AppDb, data: AppData): Promise<void> {
   const tx = db.transaction(ALL_STORES, 'readwrite');
+  const writes: Promise<unknown>[] = [];
   try {
     await Promise.all(ALL_STORES.map((s) => tx.objectStore(s).clear()));
-    const writes: Promise<unknown>[] = [];
     if (data.settings) writes.push(tx.objectStore('settings').put(data.settings, 'main'));
     if (data.goal) writes.push(tx.objectStore('goal').put(data.goal, 'main'));
     for (const s of ['categories', 'txns', 'plannedExpenses', 'monthPlans', 'adjustments', 'reviews'] as const) {
@@ -67,6 +67,7 @@ export async function replaceAll(db: AppDb, data: AppData): Promise<void> {
     await Promise.all(writes);
     await tx.done;
   } catch (e) {
+    for (const w of writes) w.catch(() => undefined); // aborted requests reject too
     try { tx.abort(); } catch { /* already finished */ }
     await tx.done.catch(() => undefined);
     throw e;
