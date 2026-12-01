@@ -152,3 +152,33 @@ describe('computeReview: paid is matched to occurrences (R24, scenario B)', () =
     expect(review({ start: '2026-11', end: '2026-12' }, [paid]).planned).toEqual([]);
   });
 });
+
+describe('computeReview: split payments and one horizon (R32)', () => {
+  const settings = defaultSettings(0, '2026-12-01', '2026-12-25');
+  const mk = (pe: PlannedExpense): PlanContext => ({ settings, plannedExpenses: [pe], monthPlans: [], adjustments: [] });
+  const review = (pe: PlannedExpense, t: Txn[], period: { start: string; end: string }) =>
+    computeReview({ ctx: mk(pe), txns: t, categories, period, balanceAtEndOf });
+
+  test('a one-time expense paid in two parts shows the full amount paid', () => {
+    const pe: PlannedExpense = { id: 'o', name: '教材代', amount: 30000, schedule: { type: 'once', dueDate: '2027-01-15' }, fund: [] };
+    const t = [
+      txn({ id: '1', plannedExpenseId: 'o', amount: 20000, date: '2027-01-10' }),
+      txn({ id: '2', plannedExpenseId: 'o', amount: 10000, date: '2027-01-11' }),
+    ];
+    expect(review(pe, t, { start: '2026-12', end: '2027-01' }).planned[0]).toMatchObject({ planned: 30000, paid: 30000 });
+  });
+
+  test('N3: payments are counted once across consecutive reviews', () => {
+    const pe: PlannedExpense = {
+      id: 'm', name: '会費', amount: 5000, schedule: { type: 'recurring', intervalMonths: 1, firstDueDate: '2026-12-25' }, fund: [],
+    };
+    const t = [
+      txn({ id: '1', plannedExpenseId: 'm', amount: 5000, date: '2027-01-25' }),
+      txn({ id: '2', plannedExpenseId: 'm', amount: 5000, date: '2027-02-25' }),
+      txn({ id: '3', plannedExpenseId: 'm', amount: 5000, date: '2027-02-27' }),
+    ];
+    const first = review(pe, t, { start: '2026-12', end: '2027-01' }).planned[0].paid;
+    const second = review(pe, t, { start: '2027-02', end: '2027-03' }).planned[0].paid;
+    expect(first + second).toBe(15000);
+  });
+});

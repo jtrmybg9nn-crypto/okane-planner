@@ -114,3 +114,41 @@ describe('forecast: payments matched to occurrences (R24, scenario B)', () => {
     expect(cur.balance).toBe(20000 - 25000);
   });
 });
+
+describe('forecast: split and partial payments (R32, N1)', () => {
+  const s100 = { ...defaultSettings(100000, '2026-12-10', '2026-12-25') };
+  const base100 = (over: Partial<Omit<AppData, 'settings'>>) => ({ ...base(over), settings: s100 });
+  const sched = { type: 'recurring', intervalMonths: 1, firstDueDate: '2027-01-27' } as const;
+  const phone: PlannedExpense = { id: 'ph', name: '携帯代', amount: 8000, schedule: sched, fund: createFund(8000, sched, '2026-12') };
+  const pay = (id: string, amount: number) => txn({ id, date: '2027-01-27', amount, plannedExpenseId: 'ph' });
+  const run = (t: Txn[], today = '2027-01-28', months = 4) =>
+    forecast({ data: base100({ txns: t, plannedExpenses: [phone] }), today, months });
+
+  test('N1: a payment recorded in two parts equals one payment', () => {
+    const split = run([pay('a', 5000), pay('b', 3000)]);
+    const single = run([pay('a', 8000)]);
+    expect(split.map(r => [r.month, r.balance, r.spending])).toEqual(single.map(r => [r.month, r.balance, r.spending]));
+    expect(split.filter(r => r.kind === 'plan').map(r => r.plannedPayments)).toEqual(single.filter(r => r.kind === 'plan').map(r => r.plannedPayments));
+  });
+
+  test('a partial payment leaves its remainder in the current row', () => {
+    const none = run([]);
+    const part = run([pay('a', 5000)]);
+    const cur = (rows: ReturnType<typeof run>) => rows.find(r => r.kind === 'current')!;
+    expect(cur(part).balance).toBe(cur(none).balance); // 5,000 paid + 3,000 still owed = 8,000 either way
+    expect(cur(part).spending).toBe(cur(none).spending);
+  });
+
+  test('a partial payment before the due month leaves its remainder as the plan row amount', () => {
+    const sch = { type: 'once', dueDate: '2027-03-15' } as const;
+    const book: PlannedExpense = { id: 'bk', name: '教材代', amount: 30000, schedule: sch, fund: [] };
+    const part = forecast({
+      data: base100({ plannedExpenses: [book], txns: [txn({ id: 'p', date: '2027-01-04', amount: 20000, plannedExpenseId: 'bk' })] }),
+      today: '2027-01-05', months: 3,
+    });
+    const none = forecast({ data: base100({ plannedExpenses: [book] }), today: '2027-01-05', months: 3 });
+    const mar = part.find(r => r.month === '2027-03')!;
+    expect(mar.plannedPayments).toEqual([{ name: '教材代', amount: 10000 }]);
+    expect(mar.spending - none.find(r => r.month === '2027-03')!.spending).toBe(-20000);
+  });
+});

@@ -39,9 +39,11 @@ export function forecast(args: {
   const first = ymOf(settings.startDate) < current ? ymOf(settings.startDate) : current;
   const last = addMonths(current, months - 1);
   const rows: ForecastRow[] = [];
-  const matched = new Map(plannedExpenses.map(pe => [pe.id, matchPayments(pe, txns, last)]));
-  const unmatched = (pes: PlannedExpense[], month: YM) =>
-    pes.filter(pe => !matched.get(pe.id)!.has(month));
+  const matched = new Map(plannedExpenses.map(pe => [pe.id, matchPayments(pe, txns, ymOf(settings.startDate))]));
+  const remainder = (pe: PlannedExpense, month: YM) =>
+    Math.max(0, pe.amount - (matched.get(pe.id)!.get(month) ?? 0));
+  const owing = (pes: PlannedExpense[], month: YM) =>
+    pes.filter(pe => remainder(pe, month) > 0).map(pe => ({ name: pe.name, amount: remainder(pe, month) }));
 
   for (const month of monthRange(first, last)) {
     const periodStart = periodOf(settings.income, month).start === month;
@@ -64,7 +66,7 @@ export function forecast(args: {
     } else if (month === current) {
       const pendingAllowance = allowance > 0 && !allowanceReceived(txns, month) ? allowance : 0;
       const remaining = Math.max(0, remainingThisMonth(ctx, txns, month));
-      const unpaid = sum(unmatched(due, month).map(pe => pe.amount));
+      const unpaid = sum(due.map(pe => remainder(pe, month)));
       rows.push({
         month, kind: 'current',
         balance: currentBalance(settings, txns) + pendingAllowance - remaining - unpaid,
@@ -74,12 +76,12 @@ export function forecast(args: {
         periodStart,
       });
     } else {
-      const owed = unmatched(due, month);
-      const spending = planTotal(ctx, month) + sum(owed.map(pe => pe.amount));
+      const owed = owing(due, month);
+      const spending = planTotal(ctx, month) + sum(owed.map(o => o.amount));
       rows.push({
         month, kind: 'plan', balance: rows[rows.length - 1].balance + allowance - spending,
         income: allowance, spending,
-        plannedPayments: owed.map(pe => ({ name: pe.name, amount: pe.amount })),
+        plannedPayments: owed,
         periodStart,
       });
     }
