@@ -19,7 +19,7 @@ function shownDue(pe: PlannedExpense, m: YM): YM {
 
 export function PlannedExpenses() {
   const settings = data.value.settings!;
-  const pes = data.value.plannedExpenses;
+  const pes = data.value.plannedExpenses.filter((pe) => pe.archivedFrom === undefined);
   const m = ymOf(today.value);
   const [editing, setEditing] = useState<PlannedExpense | 'new' | null>(null);
   const [paying, setPaying] = useState<PlannedExpense | null>(null);

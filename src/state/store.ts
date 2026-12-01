@@ -3,7 +3,7 @@ import { deleteItem, loadAll, putItem, putMany, type AppDb, type StoreName } fro
 import { restoreFromText } from '../db/backup';
 import { allowanceWindowOpen, currentBalance, isLatestAllowance } from '../domain/balance';
 import { defaultCategories, defaultSettings, newId } from '../domain/defaults';
-import { addMonthsToDate, todayLocal, ymOf } from '../domain/month';
+import { addMonths, addMonthsToDate, todayLocal, ymOf } from '../domain/month';
 import { reconcile } from '../domain/reconcile';
 import { createFund, rescheduleFund } from '../domain/sinkingFund';
 import type {
@@ -133,8 +133,17 @@ async function savePlannedExpenseOp(
 }
 
 async function deletePlannedExpenseOp(id: string): Promise<void> {
-  await deleteItem(needDb(), 'plannedExpenses', id);
-  patch({ plannedExpenses: data.value.plannedExpenses.filter((p) => p.id !== id) });
+  // Archive instead of delete (R23): past months keep their plan, future ones drop it.
+  const pe = data.value.plannedExpenses.find((p) => p.id === id);
+  if (!pe) throw new Error('planned expense not found');
+  const month = ymOf(today.value);
+  const last = addMonths(month, -1);
+  const fund = pe.fund
+    .filter((s) => s.from < month)
+    .map((s) => (s.to === undefined || s.to >= month ? { ...s, to: last } : s));
+  const archived: PlannedExpense = { ...pe, fund, archivedFrom: month };
+  await put('plannedExpenses', archived);
+  patch({ plannedExpenses: upsert(data.value.plannedExpenses, archived, (x) => x.id === id) });
 }
 
 async function saveMonthPlanOp(p: MonthPlan): Promise<void> {
@@ -170,7 +179,19 @@ async function saveGoalOp(g: Goal | null): Promise<void> {
   patch({ goal: g });
 }
 
-async function saveSettingsOp(s: Settings): Promise<void> {
+async function saveSettingsOp(input: Settings): Promise<void> {
+  const stored = data.value.settings;
+  let s = input;
+  if (stored) {
+    if (input.monthlyTarget !== stored.monthlyTarget) {
+      // A new 月の目安 applies from this month on; earlier months keep the target they had (R23).
+      const month = ymOf(today.value);
+      const base = stored.targetHistory ?? [{ from: ymOf(stored.startDate), amount: stored.monthlyTarget }];
+      s = { ...input, targetHistory: [...base.filter((e) => e.from < month), { from: month, amount: input.monthlyTarget }] };
+    } else if (stored.targetHistory) {
+      s = { ...input, targetHistory: stored.targetHistory };
+    }
+  }
   await put('settings', s);
   patch({ settings: s });
 }

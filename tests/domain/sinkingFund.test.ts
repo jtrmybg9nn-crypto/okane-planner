@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { ISODate, PlannedExpense, YM } from '../../src/domain/types';
 import {
-  contributionFor, createFund, dueMonths, freeAmount, rescheduleFund, sinkingTotal,
+  contributionFor, createFund, dueMonths, freeAmount, rescheduleFund, sinkingTotal, targetFor,
 } from '../../src/domain/sinkingFund';
 import { defaultCategories, defaultSettings, newId } from '../../src/domain/defaults';
 
@@ -93,4 +93,34 @@ describe('defaults', () => {
     });
   });
   test('newId unique', () => expect(newId()).not.toBe(newId()));
+});
+
+describe('targetFor / dated target (R23)', () => {
+  const base = defaultSettings(0, '2026-12-01', '2026-12-25'); // monthlyTarget 40,000
+  test('no or empty history uses monthlyTarget', () => {
+    expect(targetFor(base, '2027-05')).toBe(40000);
+    expect(targetFor({ ...base, targetHistory: [] }, '2027-05')).toBe(40000);
+  });
+  test('last entry with from <= month; first entry for earlier months', () => {
+    const s = { ...base, monthlyTarget: 30000, targetHistory: [{ from: '2026-12', amount: 40000 }, { from: '2027-02', amount: 30000 }] };
+    expect(targetFor(s, '2026-10')).toBe(40000);
+    expect(targetFor(s, '2026-12')).toBe(40000);
+    expect(targetFor(s, '2027-01')).toBe(40000);
+    expect(targetFor(s, '2027-02')).toBe(30000);
+    expect(targetFor(s, '2030-01')).toBe(30000);
+  });
+  test('freeAmount follows the target of that month', () => {
+    const s = { ...base, monthlyTarget: 30000, targetHistory: [{ from: '2026-12', amount: 40000 }, { from: '2027-02', amount: 30000 }] };
+    expect(freeAmount(s, [], '2027-01')).toBe(40000);
+    expect(freeAmount(s, [], '2027-02')).toBe(30000);
+  });
+});
+
+describe('dueMonths with archivedFrom (R23)', () => {
+  test('months from archivedFrom on are not due', () => {
+    const pe = { ...mkPass(), archivedFrom: '2027-10' };
+    expect(dueMonths(pe, '2027-01', '2028-04')).toEqual(['2027-04']);
+    expect(dueMonths({ ...once(50000, '2027-08-20', '2027-04'), archivedFrom: '2027-08' }, '2027-01', '2027-12')).toEqual([]);
+    expect(dueMonths({ ...once(50000, '2027-08-20', '2027-04'), archivedFrom: '2027-09' }, '2027-01', '2027-12')).toEqual(['2027-08']);
+  });
 });

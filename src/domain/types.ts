@@ -21,13 +21,15 @@ export type Schedule =
   | { type: 'recurring'; intervalMonths: number; firstDueDate: ISODate }
   | { type: 'once'; dueDate: ISODate };
 
-export interface PlannedExpense { id: string; name: string; amount: number; schedule: Schedule; fund: FundSegment[] }
+export interface PlannedExpense { id: string; name: string; amount: number; schedule: Schedule; fund: FundSegment[]; archivedFrom?: YM }
 
 export interface IncomeSettings { amount: number; intervalMonths: number; nextDate: ISODate }
 
 export interface Settings {
   startBalance: number; startDate: ISODate; monthlyTarget: number;
   income: IncomeSettings; forecastYears: number; lastBackupAt?: string;
+  /** Dated 月の目安, ascending by `from`. Absent: monthlyTarget applies to every month. */
+  targetHistory?: { from: YM; amount: number }[];
 }
 
 export interface MonthPlan { month: YM; total?: number; allocations: Record<string, number> }

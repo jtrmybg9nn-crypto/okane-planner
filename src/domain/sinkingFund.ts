@@ -53,19 +53,29 @@ export function sinkingTotal(pes: PlannedExpense[], month: YM): number {
 
 export function dueMonths(pe: PlannedExpense, from: YM, to: YM): YM[] {
   const s = pe.schedule;
+  const end = pe.archivedFrom !== undefined && addMonths(pe.archivedFrom, -1) < to ? addMonths(pe.archivedFrom, -1) : to;
   if (s.type === 'once') {
     const m = ymOf(s.dueDate);
-    return m >= from && m <= to ? [m] : [];
+    return m >= from && m <= end ? [m] : [];
   }
   if (s.intervalMonths <= 0) return [];
   const out: YM[] = [];
   const first = ymOf(s.firstDueDate);
-  for (let m = first; m <= to; m = addMonths(m, s.intervalMonths)) {
+  for (let m = first; m <= end; m = addMonths(m, s.intervalMonths)) {
     if (m >= from) out.push(m);
   }
   return out;
 }
 
+/** The monthly target in force for `month` (R23). */
+export function targetFor(settings: Settings, month: YM): number {
+  const h = settings.targetHistory;
+  if (!h || h.length === 0) return settings.monthlyTarget;
+  let amount = h[0].amount;
+  for (const e of h) if (e.from <= month) amount = e.amount;
+  return amount;
+}
+
 export function freeAmount(settings: Settings, pes: PlannedExpense[], month: YM): number {
-  return settings.monthlyTarget - sinkingTotal(pes, month);
+  return targetFor(settings, month) - sinkingTotal(pes, month);
 }

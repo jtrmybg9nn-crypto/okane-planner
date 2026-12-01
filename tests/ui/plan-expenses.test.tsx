@@ -125,7 +125,10 @@ describe('planned expenses view', () => {
     click('削除');
     click('削除する');
     await closed();
-    expect(data.value.plannedExpenses).toHaveLength(0);
+    expect(data.value.plannedExpenses.filter((p) => !p.archivedFrom)).toHaveLength(0); // archived, not removed (R23)
+    expect(data.value.plannedExpenses).toHaveLength(1);
+    expect(screen.queryByTestId('pe-name')).toBeNull();
+    expect(screen.getByText('予定出費はまだありません')).toBeTruthy();
     expect(data.value.txns.filter((t) => t.plannedExpenseId)).toHaveLength(1);
   });
 

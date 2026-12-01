@@ -181,16 +181,60 @@ describe('plannedExpenses', () => {
     expect(pe.fund[1]).toEqual({ from: '2027-01', to: '2027-03', monthly: Math.ceil(47500 / 3) });
     expect((await loadAll(db)).plannedExpenses).toEqual([pe]);
   });
-  test('delete keeps linked txns', async () => {
+  test('delete archives: keeps the record, clips the fund, keeps linked txns (R23)', async () => {
     await savePlannedExpense({ name: '学費', amount: 50000, schedule: sched });
     const id = data.value.plannedExpenses[0].id;
     await addTxn({ date: '2026-12-10', kind: 'expense', amount: 100, plannedExpenseId: id, method: 'cash', source: 'manual' });
+    today.value = '2027-01-05';
     await deletePlannedExpense(id);
-    expect(data.value.plannedExpenses).toEqual([]);
+    const pe = data.value.plannedExpenses[0];
+    expect(data.value.plannedExpenses).toHaveLength(1);
+    expect(pe.archivedFrom).toBe('2027-01');
+    expect(pe.fund).toEqual([{ from: '2026-12', to: '2026-12', monthly: 12500 }]);
     expect(data.value.txns).toHaveLength(1);
     const d = await loadAll(db);
-    expect(d.plannedExpenses).toEqual([]);
+    expect(d.plannedExpenses).toEqual([pe]);
     expect(d.txns).toHaveLength(1);
+  });
+  test('archiving in the registration month drops the whole fund', async () => {
+    await savePlannedExpense({ name: '学費', amount: 50000, schedule: sched });
+    const id = data.value.plannedExpenses[0].id;
+    await deletePlannedExpense(id);
+    expect(data.value.plannedExpenses[0]).toMatchObject({ archivedFrom: '2026-12', fund: [] });
+  });
+});
+
+describe('saveSettings target history (R23)', () => {
+  beforeEach(() => completeOnboarding(ONB)); // today 2026-12-10, target 40,000
+  test('changing the target starts the history and sets the current month', async () => {
+    today.value = '2027-02-05';
+    await saveSettings({ ...data.value.settings!, monthlyTarget: 30000 });
+    expect(data.value.settings!.monthlyTarget).toBe(30000);
+    expect(data.value.settings!.targetHistory).toEqual([
+      { from: '2026-12', amount: 40000 }, { from: '2027-02', amount: 30000 },
+    ]);
+    expect((await loadAll(db)).settings!.targetHistory).toEqual(data.value.settings!.targetHistory);
+  });
+  test('changing again in the same month replaces that entry', async () => {
+    today.value = '2027-02-05';
+    await saveSettings({ ...data.value.settings!, monthlyTarget: 30000 });
+    await saveSettings({ ...data.value.settings!, monthlyTarget: 35000 });
+    expect(data.value.settings!.targetHistory).toEqual([
+      { from: '2026-12', amount: 40000 }, { from: '2027-02', amount: 35000 },
+    ]);
+  });
+  test('changing in the start month replaces the initial entry', async () => {
+    await saveSettings({ ...data.value.settings!, monthlyTarget: 45000 });
+    expect(data.value.settings!.targetHistory).toEqual([{ from: '2026-12', amount: 45000 }]);
+  });
+  test('other saves leave the history alone', async () => {
+    await saveSettings({ ...data.value.settings!, forecastYears: 3 });
+    expect(data.value.settings!.targetHistory).toBeUndefined();
+    today.value = '2027-02-05';
+    await saveSettings({ ...data.value.settings!, monthlyTarget: 30000 });
+    const h = data.value.settings!.targetHistory;
+    await saveSettings({ ...data.value.settings!, forecastYears: 4 });
+    expect(data.value.settings!.targetHistory).toEqual(h);
   });
 });
 
@@ -234,8 +278,9 @@ describe('review / goal / settings / categories', () => {
   test('saveSettings', async () => {
     const s = { ...data.value.settings!, monthlyTarget: 33333 };
     await saveSettings(s);
-    expect(data.value.settings).toEqual(s);
-    expect((await loadAll(db)).settings).toEqual(s);
+    const expected = { ...s, targetHistory: [{ from: '2026-12', amount: 33333 }] }; // R23: a changed target is dated
+    expect(data.value.settings).toEqual(expected);
+    expect((await loadAll(db)).settings).toEqual(expected);
   });
   test('saveCategories', async () => {
     const cs = data.value.categories.map((c) => (c.name === '食費' ? { ...c, name: 'ごはん' } : c));
