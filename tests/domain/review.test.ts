@@ -130,3 +130,25 @@ describe('computeReview: first period is clipped to the start month (R22)', () =
     expect(adj.map(a => a.month)).toEqual(['2027-01', '2027-02']);
   });
 });
+
+describe('computeReview: paid is matched to occurrences (R24, scenario B)', () => {
+  const sched = { type: 'once', dueDate: '2027-01-15' } as const;
+  const early: PlannedExpense = { id: 'pass', name: '定期券', amount: 30000, schedule: sched, fund: [] };
+  const base = (m: string): PlanContext => ({
+    settings: defaultSettings(0, '2026-10-01', '2026-12-25'), plannedExpenses: [early],
+    monthPlans: [], adjustments: [],
+  });
+  const review = (period: { start: string; end: string }, t: Txn[]) =>
+    computeReview({ ctx: base(period.start), txns: t, categories, period, balanceAtEndOf });
+
+  test('a payment made the month before the due month counts for the period of the due month', () => {
+    const paid = txn({ id: 'p', plannedExpenseId: 'pass', amount: 30000, date: '2026-12-10' });
+    expect(review({ start: '2027-01', end: '2027-02' }, [paid]).planned).toEqual([
+      { plannedExpenseId: 'pass', name: '定期券', dueMonth: '2027-01', planned: 30000, paid: 30000 },
+    ]);
+  });
+  test('the earlier period does not list it and a payment outside the due period is not double counted', () => {
+    const paid = txn({ id: 'p', plannedExpenseId: 'pass', amount: 30000, date: '2026-12-10' });
+    expect(review({ start: '2026-11', end: '2026-12' }, [paid]).planned).toEqual([]);
+  });
+});

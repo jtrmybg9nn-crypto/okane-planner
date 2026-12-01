@@ -2,6 +2,7 @@ import { addMonths, monthRange, ymOf } from './month';
 import { splitEvenly } from './money';
 import { countedPeriod, nextPeriod } from './periods';
 import { allocationsFor, dailySpent, planTotal, spentByCategory } from './plan';
+import { matchPayments } from './payments';
 import { dueMonths } from './sinkingFund';
 import type {
   Adjustment, Category, Period, PlanContext, ReviewChoice, ReviewResult, Txn, YM,
@@ -46,9 +47,10 @@ export function computeReview(args: {
   for (const pe of ctx.plannedExpenses) {
     const due = dueMonths(pe, period.start, period.end);
     if (due.length === 0) continue;
+    const matched = matchPayments(pe, txns, period.end);
     planned.push({
       plannedExpenseId: pe.id, name: pe.name, dueMonth: due[0], planned: pe.amount * due.length,
-      paid: sum(inPeriod.filter(t => t.plannedExpenseId === pe.id).map(t => t.amount)),
+      paid: sum(due.map(m => matched.get(m) ?? 0)),
     });
   }
 

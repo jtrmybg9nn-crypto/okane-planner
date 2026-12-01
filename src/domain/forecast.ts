@@ -2,6 +2,7 @@ import { allowanceReceived, balanceAtEndOf, currentBalance, isAllowanceMonth } f
 import { addMonths, monthRange, monthsBetween, ymOf } from './month';
 import { periodOf } from './periods';
 import { planTotal, remainingThisMonth } from './plan';
+import { matchPayments } from './payments';
 import { dueMonths } from './sinkingFund';
 import type { AppData, Goal, ISODate, PlanContext, PlannedExpense, Settings, Txn, YM } from './types';
 
@@ -38,6 +39,9 @@ export function forecast(args: {
   const first = ymOf(settings.startDate) < current ? ymOf(settings.startDate) : current;
   const last = addMonths(current, months - 1);
   const rows: ForecastRow[] = [];
+  const matched = new Map(plannedExpenses.map(pe => [pe.id, matchPayments(pe, txns, last)]));
+  const unmatched = (pes: PlannedExpense[], month: YM) =>
+    pes.filter(pe => !matched.get(pe.id)!.has(month));
 
   for (const month of monthRange(first, last)) {
     const periodStart = periodOf(settings.income, month).start === month;
@@ -60,9 +64,7 @@ export function forecast(args: {
     } else if (month === current) {
       const pendingAllowance = allowance > 0 && !allowanceReceived(txns, month) ? allowance : 0;
       const remaining = Math.max(0, remainingThisMonth(ctx, txns, month));
-      const unpaid = sum(due
-        .filter(pe => !monthTxns.some(t => t.plannedExpenseId === pe.id))
-        .map(pe => pe.amount));
+      const unpaid = sum(unmatched(due, month).map(pe => pe.amount));
       rows.push({
         month, kind: 'current',
         balance: currentBalance(settings, txns) + pendingAllowance - remaining - unpaid,
@@ -72,11 +74,12 @@ export function forecast(args: {
         periodStart,
       });
     } else {
-      const spending = planTotal(ctx, month) + sum(due.map(pe => pe.amount));
+      const owed = unmatched(due, month);
+      const spending = planTotal(ctx, month) + sum(owed.map(pe => pe.amount));
       rows.push({
         month, kind: 'plan', balance: rows[rows.length - 1].balance + allowance - spending,
         income: allowance, spending,
-        plannedPayments: due.map(pe => ({ name: pe.name, amount: pe.amount })),
+        plannedPayments: owed.map(pe => ({ name: pe.name, amount: pe.amount })),
         periodStart,
       });
     }

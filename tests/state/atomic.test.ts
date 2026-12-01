@@ -19,6 +19,9 @@ import {
 } from '../../src/state/store';
 import type { AppData, Review } from '../../src/domain/types';
 
+type Proc = { on(e: string, f: (x: unknown) => void): void; off(e: string, f: (x: unknown) => void): void };
+const proc = (globalThis as unknown as { process: Proc }).process;
+
 let n = 0;
 let db: AppDb;
 const ONB = { startBalance: 50000, nextDate: '2026-12-25', amount: 80000, intervalMonths: 2 };
@@ -86,7 +89,7 @@ describe('atomic writes (R27)', () => {
     await completeOnboarding(ONB);
     const unhandled: unknown[] = [];
     const onUnhandled = (e: unknown) => { unhandled.push(e); };
-    process.on('unhandledRejection', onUnhandled);
+    proc.on('unhandledRejection', onUnhandled);
     try {
       const before = await loadAll(db);
       const good = { id: 'ok', date: '2026-12-01', kind: 'expense', amount: 1, method: 'cash', source: 'manual' };
@@ -97,7 +100,7 @@ describe('atomic writes (R27)', () => {
       expect(await loadAll(db)).toEqual(before);
       expect(unhandled).toEqual([]);
     } finally {
-      process.off('unhandledRejection', onUnhandled);
+      proc.off('unhandledRejection', onUnhandled);
     }
   });
 });

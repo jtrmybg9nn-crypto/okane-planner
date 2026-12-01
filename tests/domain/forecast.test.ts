@@ -94,3 +94,23 @@ describe('forecast', () => {
     });
   });
 });
+
+describe('forecast: payments matched to occurrences (R24, scenario B)', () => {
+  const sched = { type: 'once', dueDate: '2027-01-15' } as const;
+  const pe: PlannedExpense = { id: 'p1', name: '定期券', amount: 30000, schedule: sched, fund: createFund(30000, sched, '2026-12') };
+  const early = txn({ id: 'early', date: '2026-12-10', amount: 30000, plannedExpenseId: 'p1' });
+
+  test('paid early: the due month is not reduced again', () => {
+    const rows = forecast({ data: base({ txns: [early], plannedExpenses: [pe] }), today: '2026-12-10', months: 4 });
+    expect(summary(rows)).toEqual([
+      ['2026-12', 'current', 75000], ['2027-01', 'plan', 50000], ['2027-02', 'plan', 90000], ['2027-03', 'plan', 50000],
+    ]);
+    expect(rows[1].plannedPayments).toEqual([]);
+  });
+  test('in the due month the current row does not subtract it again', () => {
+    const rows = forecast({ data: base({ txns: [early], plannedExpenses: [pe] }), today: '2027-01-05', months: 2 });
+    const cur = rows.find((r) => r.kind === 'current')!;
+    expect(cur.month).toBe('2027-01');
+    expect(cur.balance).toBe(20000 - 25000);
+  });
+});
