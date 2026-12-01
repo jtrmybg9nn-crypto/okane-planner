@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { IncomeSettings, Review } from '../../src/domain/types';
-import { nextPeriod, pendingReviews, periodOf } from '../../src/domain/periods';
+import { countedPeriod, nextPeriod, pendingReviews, periodOf } from '../../src/domain/periods';
 
 const income: IncomeSettings = { amount: 80000, intervalMonths: 2, nextDate: '2026-12-25' };
 const rev = (start: string, end: string) => ({ period: { start, end } }) as Review;
@@ -48,5 +48,15 @@ describe('pendingReviews', () => {
     // periods re-aligned: saved review covers 2026-11..2026-12, candidates are 2026-12..2027-01 and 2027-02..2027-03
     expect(pendingReviews(income, '2026-12-01', [rev('2026-11', '2026-12')], '2027-04-03'))
       .toEqual([{ start: '2027-02', end: '2027-03' }]);
+  });
+});
+
+describe('countedPeriod', () => {
+  test('clips the start to the start-date month', () => {
+    expect(countedPeriod({ start: '2026-11', end: '2026-12' }, '2026-12-10')).toEqual({ start: '2026-12', end: '2026-12' });
+  });
+  test('leaves a period that starts on or after the start month alone', () => {
+    expect(countedPeriod({ start: '2027-01', end: '2027-02' }, '2026-12-10')).toEqual({ start: '2027-01', end: '2027-02' });
+    expect(countedPeriod({ start: '2026-12', end: '2027-01' }, '2026-12-10')).toEqual({ start: '2026-12', end: '2027-01' });
   });
 });

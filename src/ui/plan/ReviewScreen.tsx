@@ -1,5 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { data, saveReview, today } from '../../state/store';
+import { countedPeriod } from '../../domain/periods';
 import { adjustmentsFromChoice } from '../../domain/review';
 import { SAVE_ERROR } from '../month/fields';
 import { periodLabel } from './format';
@@ -45,7 +46,7 @@ export function ReviewScreen({ period, onConfirmed }: { period: Period; onConfir
 
   return (
     <section class="review-screen">
-      <h2 class="section-title">{periodLabel(period)}の振り返り</h2>
+      <h2 class="section-title">{periodLabel(countedPeriod(period, data.value.settings!.startDate))}の振り返り</h2>
       <ReviewSummary result={result} />
       {options && (
         <fieldset class="review-choice">

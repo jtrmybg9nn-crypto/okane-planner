@@ -9,6 +9,12 @@ export function periodOf(income: IncomeSettings, month: YM): Period {
   return { start, end: addMonths(start, k - 1) };
 }
 
+/** The part of a period that counts for a review: months before the start-date month are dropped (R22). */
+export function countedPeriod(p: Period, startDate: ISODate): Period {
+  const first = ymOf(startDate);
+  return p.start < first ? { start: first, end: p.end } : p;
+}
+
 /** Same length as `p`, starting the month after `p.end`. */
 export function nextPeriod(p: Period): Period {
   const len = monthsBetween(p.start, p.end) + 1;

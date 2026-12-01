@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { data } from '../../state/store';
 import { formatYen } from '../../domain/money';
+import { countedPeriod } from '../../domain/periods';
 import { Sheet } from '../Sheet';
 import { periodLabel, periodLabelLong } from './format';
 import { liveReview } from './reviewResult';
@@ -27,7 +28,7 @@ export function ReviewHistory() {
         const diff = liveReview(r.period).diff;
         return (
           <button key={r.period.start} type="button" class="review-row" onClick={() => setOpen(r.period.start)}>
-            <span class="review-row-period">{periodLabelLong(r.period)}</span>
+            <span class="review-row-period">{periodLabelLong(countedPeriod(r.period, data.value.settings!.startDate))}</span>
             <span class="review-row-choice">{CHOICE_LABEL[r.choice]}</span>
             <span class={`review-row-diff${diff < 0 ? ' negative' : ''}`}>{diffText(diff)}</span>
           </button>
@@ -46,7 +47,7 @@ function HistorySheet({ review, onClose }: { review: Review; onClose: () => void
     .filter((a) => a.sourcePeriodStart === period.start)
     .reduce((s, a) => s + a.amount, 0);
   return (
-    <Sheet open title={`${periodLabel(period)}の振り返り`} onClose={onClose}>
+    <Sheet open title={`${periodLabel(countedPeriod(period, data.value.settings!.startDate))}の振り返り`} onClose={onClose}>
       <ReviewSummary result={result} />
       <p class="review-line">選んだ扱い：{CHOICE_LABEL[choice]}</p>
       {memo && <p class="review-line">メモ：{memo}</p>}

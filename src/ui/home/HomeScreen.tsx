@@ -3,6 +3,7 @@ import { addTxn, ctx, data, deleteTxn, receiveAllowance, today } from '../../sta
 import { formatYen } from '../../domain/money';
 import { planTotal, remainingThisMonth } from '../../domain/plan';
 import { ymOf } from '../../domain/month';
+import { countedPeriod } from '../../domain/periods';
 import { Banner } from '../Banner';
 import { goTo } from '../nav';
 import { periodLabel } from '../plan/format';
@@ -105,7 +106,7 @@ export function HomeScreen() {
         if (b.kind === 'review') {
           return (
             <Banner key={bannerKey(b)} tone="info" onClose={close} action={{ label: '振り返る', onClick: () => goTo('計画', '振り返り') }}>
-              {periodLabel(b.period)}の振り返りができます（先に残高を合わせておくと正確になります）
+              {periodLabel(countedPeriod(b.period, data.value.settings!.startDate))}の振り返りができます（先に残高を合わせておくと正確になります）
             </Banner>
           );
         }

@@ -106,3 +106,27 @@ describe('adjustmentsFromChoice', () => {
     expect(adjustmentsFromChoice(p, 0, 'carry')).toEqual([]);
   });
 });
+
+describe('computeReview: first period is clipped to the start month (R22)', () => {
+  const settings = defaultSettings(50000, '2026-12-10', '2027-01-25'); // 2-month cycle, target 40,000
+  const c: PlanContext = { settings, plannedExpenses: [], monthPlans: [], adjustments: [] };
+  const spent = [txn({ id: 'a', categoryId: 'food', amount: 38000, date: '2026-12-15' })];
+  const seen: string[] = [];
+  const r = computeReview({
+    ctx: c, txns: spent, categories, period: { start: '2026-11', end: '2026-12' },
+    balanceAtEndOf: (m) => { seen.push(m); return 1; },
+  });
+
+  test('counts only the start month onward', () => {
+    expect(r.planTotal).toBe(40000);
+    expect(r.actualTotal).toBe(38000);
+    expect(r.diff).toBe(2000);
+  });
+  test('opening balance is taken before the first counted month', () => {
+    expect(seen).toContain('2026-11');
+  });
+  test('adjustments still use the full stored period, so the next period stays aligned', () => {
+    const adj = adjustmentsFromChoice({ start: '2026-11', end: '2026-12' }, 2000, 'carry');
+    expect(adj.map(a => a.month)).toEqual(['2027-01', '2027-02']);
+  });
+});

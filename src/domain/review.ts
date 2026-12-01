@@ -1,6 +1,6 @@
 import { addMonths, monthRange, ymOf } from './month';
 import { splitEvenly } from './money';
-import { nextPeriod } from './periods';
+import { countedPeriod, nextPeriod } from './periods';
 import { allocationsFor, dailySpent, planTotal, spentByCategory } from './plan';
 import { dueMonths } from './sinkingFund';
 import type {
@@ -13,7 +13,8 @@ export function computeReview(args: {
   ctx: PlanContext; txns: Txn[]; categories: Category[]; period: Period;
   balanceAtEndOf: (m: YM) => number;
 }): ReviewResult {
-  const { ctx, txns, categories, period, balanceAtEndOf } = args;
+  const { ctx, txns, categories, balanceAtEndOf } = args;
+  const period = countedPeriod(args.period, ctx.settings.startDate);
   const months = monthRange(period.start, period.end);
   const inPeriod = txns.filter(t => {
     const m = ymOf(t.date);

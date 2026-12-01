@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { data, today } from '../../state/store';
-import { pendingReviews, nextPeriod } from '../../domain/periods';
+import { countedPeriod, pendingReviews, nextPeriod } from '../../domain/periods';
 import { MonthEditor } from './MonthEditor';
 import { periodLabel } from './format';
 import { ReviewHistory } from './ReviewHistory';
@@ -17,7 +17,7 @@ export function ReviewView() {
     <div class="review-view">
       {confirmed && (
         <div class="review-done">
-          <p class="review-line">{periodLabel(confirmed)}の振り返りを確定しました</p>
+          <p class="review-line">{periodLabel(countedPeriod(confirmed, d.settings!.startDate))}の振り返りを確定しました</p>
           <button type="button" class="btn wide" onClick={() => setEditing(true)}>次の期の計画を確認する</button>
           {editing && <MonthEditor month={nextPeriod(confirmed).start} onClose={() => setEditing(false)} />}
         </div>
