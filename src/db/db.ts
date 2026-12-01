@@ -14,7 +14,8 @@ const isSingle = (s: StoreName) => SINGLE.includes(s);
 
 export async function openAppDb(name = 'okane-planner'): Promise<AppDb> {
   return openDB(name, 1, {
-    upgrade(db) {
+    upgrade(db, oldVersion) {
+      if (oldVersion >= 1) return; // v1 stores exist; later versions add their own steps here
       db.createObjectStore('settings');
       db.createObjectStore('goal');
       db.createObjectStore('categories', { keyPath: 'id' });

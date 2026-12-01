@@ -36,7 +36,7 @@ body {
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
 }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 .negative { color: var(--negative); }
 .muted { color: var(--muted); }
@@ -170,7 +170,7 @@ button { cursor: pointer; }
 
 /* plan screen */
 .plan-seg { margin-bottom: 16px; }
-.plan-seg .seg-btn { min-height: 44px; font-size: 14px; }
+.plan-seg .seg-btn { font-size: 14px; }
 .section-title { font-size: 18px; margin: 8px 0; }
 .fy-switch { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
 .fy-label { font-size: 18px; font-weight: 700; min-width: 7em; text-align: center; }

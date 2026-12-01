@@ -29,5 +29,10 @@ export async function boot(root: HTMLElement, open: () => Promise<AppDb> = openA
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') today.value = todayLocal();
   });
+  // The app can stay in the foreground across midnight: re-check the local date every minute.
+  setInterval(() => {
+    const t = todayLocal();
+    if (t !== today.value) today.value = t;
+  }, 60_000);
   render(<App />, root);
 }
