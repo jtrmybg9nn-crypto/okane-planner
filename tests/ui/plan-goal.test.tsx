@@ -68,6 +68,18 @@ describe('goal view', () => {
     await waitFor(() => expect(screen.getByText(`このペースなら目標を ${formatYen(r.surplus)} 上回る見込み`)).toBeTruthy());
   });
 
+  test('a month more than 20 years ahead is rejected (M9)', async () => {
+    open();
+    type('目標の年月', '2047-01');
+    type('目標残高', '1000');
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('目標の年月は20年先までにしてください');
+    expect(data.value.goal).toBeNull();
+    type('目標の年月', '2046-12');
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(data.value.goal).toEqual({ month: '2046-12', targetBalance: 1000 }));
+  });
+
   test('month before this month is rejected', async () => {
     open();
     type('目標の年月', '2026-11');

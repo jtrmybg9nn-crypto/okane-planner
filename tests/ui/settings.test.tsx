@@ -62,6 +62,18 @@ describe('基本の設定', () => {
     expect((await loadAll(db)).settings!.monthlyTarget).toBe(45000);
   });
 
+  test('出発日が最初の記録より後だと保存できない', async () => {
+    await addTxn({ date: '2026-12-03', kind: 'expense', amount: 100, categoryId: cat('食費').id, method: 'cash', source: 'manual' });
+    render(<App />);
+    fireEvent.input(screen.getByLabelText('出発日'), { target: { value: '2026-12-05' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByRole('alert').textContent).toBe('出発日は最初の記録の日付（2026年12月3日）以前にしてください');
+    expect(data.value.settings!.startDate).toBe('2026-12-10');
+    fireEvent.input(screen.getByLabelText('出発日'), { target: { value: '2026-12-03' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(data.value.settings!.startDate).toBe('2026-12-03'));
+  });
+
   test('正しくない値では保存できず、未来の出発日は理由が出る', async () => {
     render(<App />);
     const save = screen.getByRole('button', { name: '保存' }) as HTMLButtonElement;
@@ -228,15 +240,24 @@ describe('復元', () => {
     fireEvent.change(input, { target: { files: [file] } });
   };
 
-  test('別のアプリのファイルはエラーが出て、データは変わらない', async () => {
+  test('別のアプリのファイルは選んだ時点でエラーが出て（確認は出ない）、データは変わらない', async () => {
     const before = data.value;
     render(<App />);
     choose(JSON.stringify({ app: 'other', version: 1 }));
-    await screen.findByText('今のデータはすべてバックアップの内容に置きかわります');
-    fireEvent.click(screen.getByRole('button', { name: '置きかえる' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('このファイルは okane-planner のバックアップではありません'));
+    expect(screen.queryByText('今のデータはすべてバックアップの内容に置きかわります')).toBeNull();
+    expect(screen.queryByRole('button', { name: '置きかえる' })).toBeNull();
     expect(data.value).toBe(before);
     expect((await loadAll(db)).categories).toHaveLength(9);
+  });
+
+  test('確認にバックアップの書き出し日時と記録の件数が出る', async () => {
+    await spend(cat('食費').id, 100);
+    await spend(cat('食費').id, 200);
+    render(<App />);
+    choose(exportBackup(data.value, new Date('2026-12-10T14:05:00+09:00')));
+    await screen.findByText('今のデータはすべてバックアップの内容に置きかわります');
+    expect(screen.getByText('2026年12月10日 14:05 に書き出したバックアップです（記録 2件）')).toBeTruthy();
   });
 
   test('置きかえるとバックアップの内容になる', async () => {

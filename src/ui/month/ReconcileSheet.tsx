@@ -19,10 +19,11 @@ export function ReconcileSheet({ onClose, onDone }: { onClose: () => void; onDon
   const num = (s: string) => (s.trim() === '' ? 0 : parseAmount(s));
   const cash = num(text.cash), bank = num(text.bank), paypay = num(text.paypay);
   const valid = cash !== null && bank !== null && paypay !== null;
+  const touched = [text.cash, text.bank, text.paypay].some((s) => s.trim() !== '');
   const total = valid ? cash + bank + paypay : 0;
 
   const submit = async () => {
-    if (!valid || busy.current) return;
+    if (!valid || !touched || busy.current) return;
     busy.current = true;
     setError(null);
     try {
@@ -56,7 +57,7 @@ export function ReconcileSheet({ onClose, onDone }: { onClose: () => void; onDon
         <p class="muted">仕送りの受け取りがまだ記録されていません。受け取っていれば、先に記録してください</p>
       )}
       {error && <p class="error" role="alert">{error}</p>}
-      <button type="button" class="btn primary wide" disabled={!valid} onClick={submit}>確定</button>
+      <button type="button" class="btn primary wide" disabled={!valid || !touched} onClick={submit}>確定</button>
     </Sheet>
   );
 }

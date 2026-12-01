@@ -183,6 +183,17 @@ describe('month screen', () => {
     expect((within(sheet()).getByLabelText('金額') as HTMLInputElement).value).toBe('500');
   });
 
+  test('残高を合わせる: 確定は、どれか1つ入力するまで押せない', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: '残高を合わせる' }));
+    const ok = within(sheet()).getByRole('button', { name: '確定' }) as HTMLButtonElement;
+    expect(ok.disabled).toBe(true);
+    fireEvent.input(within(sheet()).getByLabelText('PayPay'), { target: { value: '0' } });
+    expect(ok.disabled).toBe(false);
+    fireEvent.input(within(sheet()).getByLabelText('PayPay'), { target: { value: '' } });
+    expect(ok.disabled).toBe(true);
+  });
+
   test('残高合わせで差が出ると使途不明が記録され、メッセージが出る', async () => {
     await expense('食費', 650);
     open();

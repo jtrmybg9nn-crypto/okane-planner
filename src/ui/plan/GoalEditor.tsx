@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { data, saveGoal, today } from '../../state/store';
 import { formatYen } from '../../domain/money';
-import { ymOf } from '../../domain/month';
+import { addMonths, ymOf } from '../../domain/month';
 import { SAVE_ERROR, parseAmount } from '../month/fields';
 import { formatYM } from './format';
 import { goalStatusMessage } from './goalMessage';
@@ -23,6 +23,7 @@ export function GoalEditor() {
 
   const save = async () => {
     if (!valid || busy.current) return;
+    if (month > addMonths(current, 240)) { setError('目標の年月は20年先までにしてください'); return; }
     if (month < current) { setError('目標の年月は今月以降を選んでください'); return; }
     busy.current = true;
     setError(null);
@@ -63,7 +64,7 @@ export function GoalEditor() {
       )}
       <label class="field">
         <span>目標の年月</span>
-        <input type="month" min={current} value={month} onInput={(e) => setMonth(e.currentTarget.value)} />
+        <input type="month" min={current} max={addMonths(current, 240)} value={month} onInput={(e) => setMonth(e.currentTarget.value)} />
       </label>
       <label class="field">
         <span>目標残高</span>

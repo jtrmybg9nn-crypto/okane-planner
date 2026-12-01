@@ -1,5 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
-import { BackupError, backupFileName, exportBackup } from '../../db/backup';
+import { BackupError, backupFileName, exportBackup, readBackupInfo } from '../../db/backup';
 import { data, markBackedUp, restore } from '../../state/store';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -25,7 +25,7 @@ export function BackupSettings() {
   const last = data.value.settings?.lastBackupAt;
   const [exportMsg, setExportMsg] = useState<Msg>(null);
   const [restoreMsg, setRestoreMsg] = useState<Msg>(null);
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ text: string; exportedAt: string; txnCount: number } | null>(null);
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
 
@@ -61,9 +61,10 @@ export function BackupSettings() {
     setExportMsg(null);
     setRestoreMsg(null);
     try {
-      setPending(await file.text());
-    } catch {
-      setRestoreMsg({ kind: 'alert', text: '復元できませんでした' });
+      const text = await file.text();
+      setPending({ text, ...readBackupInfo(text) });
+    } catch (err) {
+      setRestoreMsg({ kind: 'alert', text: err instanceof BackupError ? err.message : '復元できませんでした' });
     }
   };
 
@@ -72,7 +73,7 @@ export function BackupSettings() {
     busy.current = true;
     setRestoreMsg(null);
     try {
-      await restore(pending);
+      await restore(pending.text);
       setPending(null);
       setRestoreMsg({ kind: 'status', text: '復元しました' });
     } catch (e) {
@@ -101,6 +102,12 @@ export function BackupSettings() {
       {pending !== null && (
         <>
           <p class="notice">今のデータはすべてバックアップの内容に置きかわります</p>
+          <p class="muted">
+            {pending.exportedAt
+              ? `${formatBackupTime(pending.exportedAt)} に書き出したバックアップです`
+              : '書き出した日時が分からないバックアップです'}
+            （記録 {pending.txnCount}件）
+          </p>
           <div class="row">
             <button type="button" class="btn danger" onClick={() => void doRestore()}>置きかえる</button>
             <button type="button" class="btn" onClick={() => setPending(null)}>やめる</button>

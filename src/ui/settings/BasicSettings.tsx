@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { data, saveSettings, today } from '../../state/store';
 import { SAVE_ERROR, parseAmount } from '../month/fields';
+import { formatDateJa } from '../plan/format';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const START_DATE_ERROR = '出発日は今日までの日付を選んでください';
@@ -52,6 +53,11 @@ export function BasicSettings() {
     if (!valid || busy.current) return;
     setStatus(null);
     if (startDate > today.value) { setError(START_DATE_ERROR); return; }
+    const earliest = data.value.txns.reduce<string | null>((m, t) => (m === null || t.date < m ? t.date : m), null);
+    if (earliest !== null && startDate > earliest) {
+      setError(`出発日は最初の記録の日付（${formatDateJa(earliest)}）以前にしてください`);
+      return;
+    }
     busy.current = true;
     setError(null);
     try {

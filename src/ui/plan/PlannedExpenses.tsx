@@ -4,7 +4,7 @@ import { formatYen } from '../../domain/money';
 import { addMonths, ymOf } from '../../domain/month';
 import { contributionFor, dueMonths, freeAmount, sinkingTotal } from '../../domain/sinkingFund';
 import type { PlannedExpense, YM } from '../../domain/types';
-import { formatYM } from './format';
+import { formatDateJa, formatYM } from './format';
 import { PaySheet } from './PaySheet';
 import { PlannedExpenseSheet } from './PlannedExpenseSheet';
 
@@ -33,6 +33,7 @@ export function PlannedExpenses() {
   return (
     <section>
       <div class="pe-summary">
+        <p class="pe-line">次の仕送り {formatDateJa(settings.income.nextDate)} {formatYen(settings.income.amount)}</p>
         <p class="pe-line">今月の積み立て合計 {formatYen(sinkingTotal(pes, m))}</p>
         <p class={`pe-line${free < 0 ? ' negative' : ''}`}>今月の自由に使える額 {formatYen(free)}</p>
       </div>

@@ -34,6 +34,13 @@ export function parseBackup(text: string): AppData {
   return d as unknown as AppData;
 }
 
+/** What a backup file says about itself, for the restore confirmation. Throws BackupError like parseBackup. */
+export function readBackupInfo(text: string): { exportedAt: string; txnCount: number } {
+  const data = parseBackup(text);
+  const raw = JSON.parse(text) as { exportedAt?: unknown };
+  return { exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : '', txnCount: data.txns.length };
+}
+
 export function backupFileName(now: Date): string {
   return `okane-planner-backup-${todayLocal(now)}.json`;
 }

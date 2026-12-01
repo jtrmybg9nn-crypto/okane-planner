@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, test } from 'vitest';
 import { openAppDb, loadAll, putItem } from '../../src/db/db';
-import { exportBackup, parseBackup, backupFileName, restoreFromText, BackupError } from '../../src/db/backup';
+import { exportBackup, parseBackup, readBackupInfo, backupFileName, restoreFromText, BackupError } from '../../src/db/backup';
 import type { AppData, Txn } from '../../src/domain/types';
 
 const NOT_BACKUP = 'このファイルは okane-planner のバックアップではありません';
@@ -65,5 +65,19 @@ describe('backup', () => {
     await putItem(db, 'txns', sampleTxn);
     await expect(restoreFromText(db, '{"app":"okane-planner","version":1}')).rejects.toThrow();
     expect((await loadAll(db)).txns).toHaveLength(1);
+  });
+});
+
+describe('readBackupInfo (M6)', () => {
+  test('exportedAt and the number of records', () => {
+    const text = exportBackup(data, new Date('2026-12-10T05:05:00Z'));
+    expect(readBackupInfo(text)).toEqual({ exportedAt: '2026-12-10T05:05:00.000Z', txnCount: 1 });
+  });
+  test('a file without exportedAt gives an empty string', () => {
+    expect(readBackupInfo(valid())).toEqual({ exportedAt: '', txnCount: 1 });
+  });
+  test('throws BackupError like parseBackup', () => {
+    expect(() => readBackupInfo('not json')).toThrow(NOT_BACKUP);
+    expect(() => readBackupInfo(JSON.stringify({ app: 'okane-planner', version: 2, data }))).toThrow(BackupError);
   });
 });

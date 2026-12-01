@@ -41,6 +41,7 @@ const addOnce = (name = '旅行', amount = 30000, dueDate = '2027-02-15') =>
 describe('planned expenses view', () => {
   test('empty state', () => {
     open();
+    expect(screen.getByText('次の仕送り 2026年12月25日 ¥80,000')).toBeTruthy();
     expect(screen.getByText('予定出費はまだありません')).toBeTruthy();
     expect(screen.getByText('今月の自由に使える額 ¥40,000')).toBeTruthy();
   });

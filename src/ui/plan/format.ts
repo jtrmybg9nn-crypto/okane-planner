@@ -20,3 +20,9 @@ export const periodLabel = (p: Period): string =>
 /** `2026年12月〜2027年1月`; a one-month period is `2026年12月`. */
 export const periodLabelLong = (p: Period): string =>
   p.start === p.end ? formatYM(p.start) : `${formatYM(p.start)}〜${formatYM(p.end)}`;
+
+/** `2026-12-25` -> `2026年12月25日` */
+export const formatDateJa = (d: string): string => {
+  const [y, m, day] = d.split('-');
+  return `${y}年${Number(m)}月${Number(day)}日`;
+};
